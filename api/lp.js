@@ -36,10 +36,13 @@ async function redisSet(base, token, key, value) {
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Admin-Secret');
   if (req.method === 'HEAD' || req.method === 'OPTIONS') return res.status(200).end();
 
-  if (!verifyToken(getBearer(req))) {
+  // Accès : un token client valide, OU le secret admin (la page /admin s'en sert pour
+  // pré-remplir une équipe depuis Leaguepedia ; elle n'a pas de token utilisateur).
+  const estAdmin = !!process.env.ADMIN_SECRET && (req.headers['x-admin-secret'] || '') === process.env.ADMIN_SECRET;
+  if (!verifyToken(getBearer(req)) && !estAdmin) {
     return res.status(401).json({ error: 'Non authentifié' });
   }
 
