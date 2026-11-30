@@ -302,3 +302,46 @@ test('un client d\'avant, sans version, écrit toujours et fait avancer le compt
   assert.notEqual(lu._json.__versions.crm, '0',
     'sinon un client à jour croirait que rien n\'a bougé et écraserait cette écriture');
 });
+
+/* ══ Base d'équipes administrée (domaine global « equipes ») ══════════════════════════
+   Écriture réservée à ADMIN_SECRET, clé GLOBALE vs_equipes (pas par structure),
+   lecture par n'importe quel token (lecture seule). Un client ne peut pas écrire. */
+process.env.ADMIN_SECRET = 'admin-test';
+const EQ_SAMPLE = { teams: [{ id: 'kc-blue', name: 'Karmine Corp Blue', region: 'EU', competition: 'LFL',
+  logo: 'x.png', logoUrl: '', players: [{ name: 'Canna', role: 'Top', accounts: [{ riotId: 'Canna#EUW', server: 'EUW' }] }] }] };
+
+test('equipes : l\'admin écrit la clé GLOBALE vs_equipes, jamais par structure', async () => {
+  const store = {}; mockUpstashComplet(store);
+  const res = mockRes();
+  await handler({ method: 'PUT', headers: { 'x-admin-secret': 'admin-test' }, body: { domain: 'equipes', data: EQ_SAMPLE } }, res);
+  assert.equal(res._status, 200);
+  assert.ok(store['vs_equipes'], 'doit écrire la clé globale');
+  assert.ok(Object.keys(store).every(k => k.indexOf('vs_equipes') === 0),
+    'aucune clé par structure ne doit être écrite pour equipes');
+});
+
+test('equipes : un client (token) lit la base globale en lecture seule', async () => {
+  const store = {}; mockUpstashComplet(store);
+  await handler({ method: 'PUT', headers: { 'x-admin-secret': 'admin-test' }, body: { domain: 'equipes', data: EQ_SAMPLE } }, mockRes());
+  const token = signToken({ u: 'client1', org: 'client1' }, 3600);
+  const res = mockRes();
+  await handler({ method: 'GET', headers: { authorization: 'Bearer ' + token }, query: { domains: 'equipes' } }, res);
+  assert.equal(res._status, 200);
+  assert.deepEqual(res._json.equipes, EQ_SAMPLE, 'le client doit lire la base globale');
+});
+
+test('equipes : un client NE PEUT PAS écrire (403)', async () => {
+  const store = {}; mockUpstashComplet(store);
+  const token = signToken({ u: 'client1', org: 'client1' }, 3600);
+  const res = mockRes();
+  await handler({ method: 'PUT', headers: { authorization: 'Bearer ' + token }, body: { domain: 'equipes', data: EQ_SAMPLE } }, res);
+  assert.equal(res._status, 403, 'écriture client interdite');
+  assert.equal(store['vs_equipes'], undefined, 'rien ne doit être écrit');
+});
+
+test('equipes : écriture avec un mauvais secret refusée (403)', async () => {
+  const store = {}; mockUpstashComplet(store);
+  const res = mockRes();
+  await handler({ method: 'PUT', headers: { 'x-admin-secret': 'mauvais' }, body: { domain: 'equipes', data: EQ_SAMPLE } }, res);
+  assert.equal(res._status, 403);
+});

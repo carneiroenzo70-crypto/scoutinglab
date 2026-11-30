@@ -30,6 +30,13 @@ const MAX_BYTES = 1024 * 1024; // 1 Mo / domaine
 const cleData = (u, d) => 'vs_data:' + u + ':' + d;
 const cleVersion = (u, d) => 'vs_data:' + u + ':' + d + ':v';
 
+// Base d'équipes administrée : GLOBALE (partagée par tous les clients), pas par
+// structure. Nom distinct de `refbase` (calibrage scoring) pour éviter toute confusion.
+// Écriture réservée à ADMIN_SECRET ; lecture par n'importe quel token (lecture seule).
+const CLE_EQUIPES = 'vs_equipes';
+const CLE_EQUIPES_V = 'vs_equipes:v';
+const LECTURE_GLOBALE = ['equipes'];
+
 /* Comparer-et-écrire ATOMIQUE. Sans atomicité, deux PUT simultanés peuvent tous deux
    lire la version 4, tous deux la juger bonne, et tous deux écrire : on aurait déplacé
    la course d'un cran sans la supprimer. Le script s'exécute d'un bloc côté Redis.
@@ -56,33 +63,69 @@ const SCRIPT_CAS = [
    mais il attrape le cas réel, qui est deux coachs à quelques secondes d'intervalle, pas
    à quelques microsecondes. La réponse dit lequel des deux chemins a servi : un repli
    silencieux ferait croire à une garantie qu'on n'a pas. */
-async function ecrireAvecRepli(u, domain, json, version) {
+async function ecrireAvecRepli(cleD, cleV, json, version) {
   try {
-    const r = await upstash(['EVAL', SCRIPT_CAS, 2, cleData(u, domain), cleVersion(u, domain),
-                             String(version), json]);
+    const r = await upstash(['EVAL', SCRIPT_CAS, 2, cleD, cleV, String(version), json]);
     if (r && !r.error && Array.isArray(r.result)) {
       const [ok, v, actuel] = r.result;
       return { atomique: true, ok: Number(ok) === 1, version: String(v), actuel: actuel || '' };
     }
   } catch (_) { /* on tombe dans le repli ci-dessous */ }
 
-  const lu = await upstash(['GET', cleVersion(u, domain)]);
+  const lu = await upstash(['GET', cleV]);
   const courante = (lu && lu.result != null) ? String(lu.result) : '0';
   if (String(version) !== courante) {
-    const d = await upstash(['GET', cleData(u, domain)]);
+    const d = await upstash(['GET', cleD]);
     return { atomique: false, ok: false, version: courante, actuel: (d && d.result) || '' };
   }
   const suivante = String(Number(courante) + 1);
-  await upstash(['SET', cleData(u, domain), json]);
-  await upstash(['SET', cleVersion(u, domain), suivante]);
+  await upstash(['SET', cleD, json]);
+  await upstash(['SET', cleV, suivante]);
   return { atomique: false, ok: true, version: suivante, actuel: '' };
 }
 
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, PUT, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Admin-Secret');
   if (req.method === 'OPTIONS') return res.status(200).end();
+
+  // ── Base d'équipes administrée (domaine « equipes », clé GLOBALE vs_equipes) ──
+  // Branché AVANT l'auth par token : la page /admin n'a pas de token utilisateur,
+  // elle s'authentifie par X-Admin-Secret. Écriture réservée à l'admin ; la lecture
+  // par token (client) est traitée plus bas dans le bloc GET par-structure.
+  const estAdmin = !!process.env.ADMIN_SECRET &&
+                   (req.headers['x-admin-secret'] || '') === process.env.ADMIN_SECRET;
+
+  if (req.method === 'PUT') {
+    let body = req.body;
+    if (typeof body === 'string') { try { body = JSON.parse(body); } catch (_) { body = null; } }
+    if (body && body.domain === 'equipes') {
+      if (!estAdmin) return res.status(403).json({ error: 'Accès refusé' });
+      const json = JSON.stringify(body.data === undefined ? null : body.data);
+      if (json.length > MAX_BYTES) return res.status(413).json({ error: 'données trop volumineuses' });
+      if (body.version === undefined || body.version === null || body.version === '') {
+        await upstash(['SET', CLE_EQUIPES, json]);
+        const inc = await upstash(['INCR', CLE_EQUIPES_V]);
+        return res.status(200).json({ ok: true, sansVersion: true,
+          version: String((inc && inc.result) != null ? inc.result : 1) });
+      }
+      const r = await ecrireAvecRepli(CLE_EQUIPES, CLE_EQUIPES_V, json, String(body.version));
+      if (!r.ok) {
+        let actuel = null; try { actuel = r.actuel ? JSON.parse(r.actuel) : null; } catch (_) {}
+        return res.status(409).json({ conflit: true, version: r.version, data: actuel, atomique: r.atomique });
+      }
+      return res.status(200).json({ ok: true, version: r.version, atomique: r.atomique });
+    }
+  }
+
+  if (req.method === 'GET' && estAdmin &&
+      String(req.query.domains || '').split(',').map(s => s.trim()).includes('equipes')) {
+    const r = await upstash(['MGET', CLE_EQUIPES, CLE_EQUIPES_V]);
+    const arr = (r && r.result) || [];
+    let data = null; try { data = arr[0] != null ? JSON.parse(arr[0]) : null; } catch (_) {}
+    return res.status(200).json({ equipes: data, __versions: { equipes: arr[1] != null ? String(arr[1]) : '0' } });
+  }
 
   const payload = verifyToken(getBearer(req));
   if (!payload || !payload.u) return res.status(401).json({ error: 'Non authentifié' });
@@ -93,14 +136,15 @@ module.exports = async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       const raw = String(req.query.domains || '');
-      const domains = raw.split(',').map(s => s.trim()).filter(d => DOMAINS.includes(d));
+      const domains = raw.split(',').map(s => s.trim()).filter(d => DOMAINS.includes(d) || LECTURE_GLOBALE.includes(d));
       const out = {};
       if (domains.length) {
         /* Données ET versions dans le MÊME MGET : deux appels séparés pourraient voir
            une écriture s'intercaler entre les deux, et le client repartirait avec une
            version qui ne décrit pas les données qu'il vient de recevoir — soit
            exactement le conflit qu'on cherche à détecter, mais fabriqué par nous. */
-        const keys = domains.map(d => cleData(u, d)).concat(domains.map(d => cleVersion(u, d)));
+        const keys = domains.map(d => LECTURE_GLOBALE.includes(d) ? CLE_EQUIPES : cleData(u, d))
+          .concat(domains.map(d => LECTURE_GLOBALE.includes(d) ? CLE_EQUIPES_V : cleVersion(u, d)));
         const r = await upstash(['MGET'].concat(keys));
         const arr = (r && r.result) || [];
         const versions = {};
@@ -134,7 +178,7 @@ module.exports = async function handler(req, res) {
                                       version: String((inc && inc.result) != null ? inc.result : 1) });
       }
 
-      const r = await ecrireAvecRepli(u, domain, json, String(body.version));
+      const r = await ecrireAvecRepli(cleData(u, domain), cleVersion(u, domain), json, String(body.version));
       if (!r.ok) {
         let actuel = null;
         try { actuel = r.actuel ? JSON.parse(r.actuel) : null; } catch (_) { actuel = null; }
