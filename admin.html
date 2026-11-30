@@ -70,15 +70,33 @@
   .eq-add{ height:30px; padding:0 10px; font-size:12px; color:var(--em); background:transparent; border:1px dashed var(--line); border-radius:7px; cursor:pointer; }
   .eq-line{ display:flex; align-items:center; gap:11px; padding:11px 12px; border:1px solid var(--line); border-radius:10px; margin-bottom:9px; }
   .eq-role{ font-family:monospace; font-size:11px; font-weight:700; color:var(--em); background:var(--em-dim); border-radius:6px; padding:4px 9px; white-space:nowrap; }
-  @media(max-width:640px){ .row{ grid-template-columns:1fr 1fr; } }
+  /* Identité de page dédiée : barre de marque + en-têtes de vue */
+  .topbar{ display:flex; align-items:center; gap:14px; margin-bottom:24px; padding-bottom:18px; border-bottom:1px solid var(--line); }
+  .brand{ display:flex; align-items:center; gap:12px; }
+  .brand img{ height:34px; }
+  .brand-name{ font-size:18px; font-weight:800; letter-spacing:-.01em; line-height:1.15; }
+  .brand-tag{ font-size:11.5px; color:var(--em); font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
+  .topbar .spacer{ flex:1; }
+  .tabbtn{ display:inline-flex; align-items:center; gap:8px; }
+  .tabbtn svg{ width:16px; height:16px; }
+  .view-head{ display:flex; align-items:center; gap:15px; margin:2px 0 20px; }
+  .view-ic{ width:48px; height:48px; border-radius:13px; background:var(--em-dim); color:var(--em); display:grid; place-items:center; flex:none; }
+  .view-ic svg{ width:24px; height:24px; }
+  .view-head h1{ font-size:22px; margin:0; }
+  .view-head .vh-sub{ color:var(--fg2); font-size:13.5px; margin-top:3px; max-width:680px; }
+  @media(max-width:640px){ .row{ grid-template-columns:1fr 1fr; } .view-head h1{ font-size:19px; } }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header>
-    <img src="/assets/logos/logo-mark.svg" alt=""><h1>Admin — comptes structures</h1>
+  <header class="topbar">
+    <div class="brand">
+      <img src="/assets/logos/logo-mark.svg" alt="">
+      <div><div class="brand-name">VisionScore</div><div class="brand-tag">Console d'administration</div></div>
+    </div>
+    <div class="spacer"></div>
+    <button id="lock-btn" class="btn-ghost btn-sm hidden" onclick="lock()">Verrouiller</button>
   </header>
-  <p class="sub">Créez, activez/désactivez ou supprimez les accès. La désactivation coupe l'accès sous quelques secondes, même si la structure est déjà connectée.</p>
 
   <!-- Porte d'entrée : secret admin -->
   <div id="gate" class="card gate">
@@ -93,11 +111,15 @@
   <!-- Panneau principal -->
   <div id="app" class="hidden">
     <div class="tabsbar">
-      <button id="tab-comptes" class="tabbtn on" onclick="montrerVue('comptes')">Comptes</button>
-      <button id="tab-equipes" class="tabbtn" onclick="montrerVue('equipes')">Base d'équipes</button>
+      <button id="tab-comptes" class="tabbtn on" onclick="montrerVue('comptes')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Comptes</button>
+      <button id="tab-equipes" class="tabbtn" onclick="montrerVue('equipes')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 6v6c0 5 3.5 8 8 10 4.5-2 8-5 8-10V6z"/></svg>Base d'équipes</button>
     </div>
 
     <div id="vue-comptes">
+    <div class="view-head">
+      <div class="view-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+      <div><h1>Comptes &amp; structures</h1><div class="vh-sub">Créez, activez/désactivez ou supprimez les accès clients. La désactivation coupe l'accès en quelques secondes, même si la structure est déjà connectée.</div></div>
+    </div>
     <div class="card">
       <h2>Nouveau compte</h2>
       <div class="row">
@@ -126,6 +148,10 @@
     </div><!-- /vue-comptes -->
 
     <div id="vue-equipes" class="hidden">
+      <div class="view-head">
+        <div class="view-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 6v6c0 5 3.5 8 8 10 4.5-2 8-5 8-10V6z"/></svg></div>
+        <div><h1>Base d'équipes</h1><div class="vh-sub">Le référentiel d'équipes et de joueurs — avec leurs comptes Riot — que les clients chargent automatiquement dans l'outil Seasons.</div></div>
+      </div>
       <div class="card">
         <h2>Ajouter / modifier une équipe</h2>
         <p class="muted" style="margin:-8px 0 14px">Cherche l'équipe : nom, logo, région et roster se pré-remplissent depuis la compétition. Tu n'ajoutes que les comptes Riot (Solo Q).</p>
@@ -163,8 +189,18 @@ async function unlock(){
     if(!res.ok){ gm.textContent='Erreur '+res.status+'.'; return; }
     document.getElementById('gate').classList.add('hidden');
     document.getElementById('app').classList.remove('hidden');
+    document.getElementById('lock-btn').classList.remove('hidden');
     renderUsers((await res.json()).users||[]);
   }catch(e){ gm.textContent='Erreur réseau.'; }
+}
+
+function lock(){
+  SECRET=''; baseChargee=false;
+  document.getElementById('app').classList.add('hidden');
+  document.getElementById('lock-btn').classList.add('hidden');
+  document.getElementById('gate').classList.remove('hidden');
+  document.getElementById('secret').value='';
+  document.getElementById('gate-msg').textContent='';
 }
 
 async function loadUsers(){
