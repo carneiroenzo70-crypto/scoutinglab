@@ -8969,15 +8969,27 @@ async function ssChampList() {
   } catch (_) { return []; }
 }
 function ssChampImg(key) { return 'https://ddragon.leagueoflegends.com/cdn/' + ddVer() + '/img/champion/' + key + '.png'; }
+// ── Base d'équipes administrée (source des adversaires côté client) ──
+// Alimentée dans /admin par Enzo & Mateo ; le client la LIT seulement (clé globale
+// vs_equipes, via /api/store?domains=equipes). Plus AUCUN appel Leaguepedia côté
+// client : une équipe absente de la base se saisit à la main (le roster reste éditable).
+async function ssChargerBase() {
+  if (window._ssRef) return window._ssRef;
+  try {
+    var r = await fetch('/api/store?domains=equipes', { headers: vsAuthHeaders() });
+    var j = await r.json();
+    window._ssRef = (j && j.equipes && j.equipes.teams) ? j.equipes.teams : [];
+  } catch (_) { window._ssRef = []; }
+  return window._ssRef;
+}
 async function ssTeamSearch(q) {
   if (!q || q.length < 2) return [];
-  // Préfixe (LIKE "q%"), pas « contient » (LIKE "%q%") : avec seulement 2 lettres, un
-  // « contient » remonte n'importe quelle équipe portant ces deux lettres n'importe où
-  // dans son nom (ex. Fnatic contient « ic ») — ça sature la limite de 12 résultats
-  // avant même d'atteindre l'équipe cherchée, triée après par ordre alphabétique.
-  var url = 'https://lol.fandom.com/api.php?action=cargoquery&tables=Teams&fields=Name,Region,Image&where=Name%20LIKE%20%22' + encodeURIComponent(q.replace(/"/g, '')) + '%25%22%20AND%20IsDisbanded%3D%220%22&order_by=Name&limit=12&format=json&origin=*';
-  var rows = await pmCargo(url); if (!rows) return null;
-  return rows.map(function (r) { return { name: r.title.Name || '', region: r.title.Region || '', image: r.title.Image || '' }; }).filter(function (t) { return t.name; });
+  var base = await ssChargerBase();
+  var ql = q.toLowerCase();
+  // Préfixe de nom, comme avant, sur la base curée.
+  return base.filter(function (t) { return (t.name || '').toLowerCase().indexOf(ql) === 0; })
+    .slice(0, 12)
+    .map(function (t) { return { name: t.name, region: t.region || '', image: t.logo || '', logoUrl: t.logoUrl || '', competition: t.competition || '', players: t.players || [] }; });
 }
 /* ── LOGOS D'ÉQUIPES ───────────────────────────────────────────────────────────────
    Les logos passaient par https://lol.fandom.com/wiki/Special:FilePath/<fichier>.
@@ -9082,34 +9094,34 @@ function ssLogosPoser() {
   });
 }
 async function ssTeamRoster(name) {
-  // OverviewPage = la page wiki canonique du joueur ("Link" dans ScoreboardPlayers).
-  // Indispensable : quand deux joueurs partagent un pseudo, Leaguepedia désambiguïse
-  // le Link avec le nom complet ("Prime (Olivier Payet)") alors que l'ID affiché
-  // reste juste "Prime" — chercher ses games par l'ID brut ne trouvait alors rien.
-  var url = 'https://lol.fandom.com/api.php?action=cargoquery&tables=Players&fields=ID,Role,OverviewPage&where=Team%3D%22' + encodeURIComponent(String(name).replace(/"/g, '')) + '%22&format=json&origin=*&limit=30';
-  var rows = await pmCargo(url); if (!rows) return null;
-  var rm = { Top: 'Top', Jungle: 'Jgl', Mid: 'Mid', Bot: 'ADC', 'AD Carry': 'ADC', ADC: 'ADC', Support: 'Sup' };
-  return rows.map(function (r) { return { name: r.title.ID || '', link: r.title.OverviewPage || r.title.ID || '', role: rm[r.title.Role] || r.title.Role || '' }; }).filter(function (p) { return p.name; });
+  // Roster lu dans la base administrée (plus de Leaguepedia côté client). `link` = le
+  // pseudo lui-même (on n'a plus la page wiki ; la résolution fine se fait au scouting).
+  var base = await ssChargerBase();
+  var t = base.find(function (x) { return (x.name || '').toLowerCase() === String(name || '').toLowerCase(); });
+  if (!t) return null; // absente de la base → le client saisit le roster à la main
+  return (t.players || []).map(function (p) { return { name: p.name, role: p.role, link: p.name, accounts: p.accounts || [] }; }).filter(function (p) { return p.name; });
 }
 function ssDedupeRoster(list) {
   var out = [];
-  SS_ROLES.forEach(function (role) { var p = list.find(function (x) { return x.role === role; }); if (p) out.push({ name: p.name, link: p.link || p.name, role: role }); });
-  list.forEach(function (p) { if (SS_ROLES.indexOf(p.role) < 0 && !out.find(function (o) { return o.name === p.name; })) out.push({ name: p.name, link: p.link || p.name, role: p.role }); });
+  SS_ROLES.forEach(function (role) { var p = list.find(function (x) { return x.role === role; }); if (p) out.push({ name: p.name, link: p.link || p.name, role: role, accounts: p.accounts || [] }); });
+  list.forEach(function (p) { if (SS_ROLES.indexOf(p.role) < 0 && !out.find(function (o) { return o.name === p.name; })) out.push({ name: p.name, link: p.link || p.name, role: p.role, accounts: p.accounts || [] }); });
   return out.slice(0, 7);
 }
 // `data-logo` porte le nom de fichier : c'est par lui que ssLogosCharger() retrouve les
 // logos encore à résoudre, et ssLogosPoser() ceux à insérer une fois l'adresse connue.
 function ssLogoImg(t, size) {
-  var s = size || 24, url = ssTeamLogo(t), im = (t && t.image) || '';
+  // Logo résolu et stocké côté admin (t.logoUrl). Plus aucune requête Leaguepedia ici :
+  // sans logoUrl, l'initiale de l'équipe fait le repli.
+  var s = size || 24, url = (t && t.logoUrl) || '';
   var ini = anEsc((((t && t.name) || '?').charAt(0) || '?').toUpperCase());
-  var attr = im ? ' data-logo="' + anEsc(im) + '"' : '';
   var dim = ' style="width:' + s + 'px;height:' + s + 'px"';
-  if (url) return '<span class="ss-logo"' + attr + dim + '><img src="' + anEsc(url) + '" alt="" loading="lazy" onerror="this.parentNode.classList.add(\'ss-logo-fb\');this.remove()"><span class="ss-logo-ini">' + ini + '</span></span>';
-  return '<span class="ss-logo ss-logo-fb"' + attr + dim + '><span class="ss-logo-ini">' + ini + '</span></span>';
+  if (url) return '<span class="ss-logo"' + dim + '><img src="' + anEsc(url) + '" alt="" loading="lazy" onerror="this.parentNode.classList.add(\'ss-logo-fb\');this.remove()"><span class="ss-logo-ini">' + ini + '</span></span>';
+  return '<span class="ss-logo ss-logo-fb"' + dim + '><span class="ss-logo-ini">' + ini + '</span></span>';
 }
 // ── Rendu principal ──
 function renderSeasons() {
   var root = document.getElementById('seasons-root'); if (!root) return;
+  ssChargerBase();   // précharge la base d'équipes (sans bloquer le rendu)
   if (window._ssOpen) { ssRenderMatchDetail(root, window._ssOpen); ssLogosCharger(); return; }
   ssRenderCalendar(root);
   ssLogosCharger();
@@ -9340,7 +9352,7 @@ function ssSetMyTeam() {
   ov.addEventListener('click', function (e) { if (e.target === ov) ov.remove(); });
   document.body.appendChild(ov);
 }
-function ssSaveMyTeam() { var t = window._ssPickOpp; if (!t) { if (typeof showToast === 'function') showToast('Choisis une équipe dans la liste', 'warning'); return; } var d = ssData(); d.myTeam = { name: t.name, image: t.image }; ssWrite(d); var ov = document.querySelector('.rs-modal-ov'); if (ov) ov.remove(); renderSeasons(); }
+function ssSaveMyTeam() { var t = window._ssPickOpp; if (!t) { if (typeof showToast === 'function') showToast('Choisis une équipe dans la liste', 'warning'); return; } var d = ssData(); d.myTeam = { name: t.name, image: t.image, logoUrl: t.logoUrl || '' }; ssWrite(d); var ov = document.querySelector('.rs-modal-ov'); if (ov) ov.remove(); renderSeasons(); }
 // ── Ajouter un match ──
 function ssOpenAddMatch() {
   var d = ssData(); var season = ssActiveSeason(d); if (!season) { ssNewSeason(); return; }
@@ -9369,7 +9381,8 @@ function ssSaveMatch() {
   var opp = window._ssPickOpp;
   if (!opp) { if (typeof showToast === 'function') showToast('Choisis un adversaire dans la liste', 'warning'); return; }
   var date = g('ssm-date'); if (!date) { if (typeof showToast === 'function') showToast('Renseigne la date du match', 'warning'); return; }
-  var m = { id: ssId(), seasonId: season.id, splitId: g('ssm-split'), competition: g('ssm-comp'), date: date, bo: parseInt(g('ssm-bo') || '1'), opp: { name: opp.name, image: opp.image, region: opp.region }, oppRoster: [], draft: null };
+  var rosterBase = (opp.players || []).map(function (p) { return { name: p.name, role: p.role, link: p.name, accounts: p.accounts || [] }; }).filter(function (p) { return p.name; });
+  var m = { id: ssId(), seasonId: season.id, splitId: g('ssm-split'), competition: g('ssm-comp') || opp.competition || '', date: date, bo: parseInt(g('ssm-bo') || '1'), opp: { name: opp.name, image: opp.image, region: opp.region, logoUrl: opp.logoUrl || '' }, oppRoster: ssDedupeRoster(rosterBase), draft: null };
   d.matches.push(m); ssWrite(d);
   var ov = document.querySelector('.rs-modal-ov'); if (ov) ov.remove();
   renderSeasons();
@@ -9450,7 +9463,10 @@ function ssRenderMatchDetail(root, id) {
 function ssRosterHtml(m) {
   var rows = SS_ROLES.map(function (role) {
     var p = (m.oppRoster || []).find(function (x) { return x.role === role; });
-    return '<div class="ss-rrow"><span class="rs-rolechip">' + role + '</span><input class="ss-rin" value="' + anEsc(p ? p.name : '') + '" placeholder="—" oninput="ssEditRoster(\'' + m.id + '\',\'' + role + '\',this.value)"></div>';
+    var accts = (p && p.accounts && p.accounts.length)
+      ? '<div style="font-size:10.5px;color:var(--sub);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="Comptes Solo Q">' + p.accounts.map(function (a) { return anEsc(a.riotId || ''); }).filter(Boolean).join(' · ') + '</div>'
+      : '';
+    return '<div class="ss-rrow" style="align-items:flex-start"><span class="rs-rolechip" style="margin-top:7px">' + role + '</span><div style="flex:1;min-width:0"><input class="ss-rin" style="width:100%" value="' + anEsc(p ? p.name : '') + '" placeholder="—" oninput="ssEditRoster(\'' + m.id + '\',\'' + role + '\',this.value)">' + accts + '</div></div>';
   }).join('');
   return '<div class="ss-roster-grid">' + rows + '</div>';
 }
