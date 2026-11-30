@@ -55,6 +55,21 @@
   #msg.ok{ color:var(--em); } #msg.err{ color:var(--red); }
   .gate{ max-width:420px; margin:12vh auto 0; }
   .hidden{ display:none !important; }
+  /* Onglets + base d'équipes */
+  .tabsbar{ display:flex; gap:8px; margin-bottom:18px; }
+  .tabbtn{ height:38px; padding:0 16px; border-radius:9px; border:1px solid var(--line); background:transparent; color:var(--fg2); font-weight:700; font-size:14px; cursor:pointer; }
+  .tabbtn.on{ background:var(--em-dim); color:var(--em); border-color:rgba(45,212,167,.4); }
+  .eq-sugg{ margin-top:10px; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .eq-it{ display:flex; align-items:center; gap:10px; padding:10px 12px; border-bottom:1px solid rgba(36,92,82,.5); cursor:pointer; }
+  .eq-it:last-child{ border-bottom:0; } .eq-it:hover{ background:var(--surf2); }
+  .eq-chip{ width:28px; height:28px; border-radius:7px; background:#EEF2F0; color:#0B2F2A; display:grid; place-items:center; font-weight:800; font-size:13px; overflow:hidden; flex:none; }
+  .eq-chip img{ width:100%; height:100%; object-fit:contain; }
+  .eq-reg{ margin-left:auto; color:var(--fg3); font-size:12px; }
+  .eq-acct{ display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  .eq-acct input{ height:34px; }
+  .eq-add{ height:30px; padding:0 10px; font-size:12px; color:var(--em); background:transparent; border:1px dashed var(--line); border-radius:7px; cursor:pointer; }
+  .eq-line{ display:flex; align-items:center; gap:11px; padding:11px 12px; border:1px solid var(--line); border-radius:10px; margin-bottom:9px; }
+  .eq-role{ font-family:monospace; font-size:11px; font-weight:700; color:var(--em); background:var(--em-dim); border-radius:6px; padding:4px 9px; white-space:nowrap; }
   @media(max-width:640px){ .row{ grid-template-columns:1fr 1fr; } }
 </style>
 </head>
@@ -77,6 +92,12 @@
 
   <!-- Panneau principal -->
   <div id="app" class="hidden">
+    <div class="tabsbar">
+      <button id="tab-comptes" class="tabbtn on" onclick="montrerVue('comptes')">Comptes</button>
+      <button id="tab-equipes" class="tabbtn" onclick="montrerVue('equipes')">Base d'équipes</button>
+    </div>
+
+    <div id="vue-comptes">
     <div class="card">
       <h2>Nouveau compte</h2>
       <div class="row">
@@ -101,6 +122,26 @@
           <tbody id="tbody"><tr><td colspan="7" class="muted" style="padding:24px;text-align:center">Chargement…</td></tr></tbody>
         </table>
       </div>
+    </div>
+    </div><!-- /vue-comptes -->
+
+    <div id="vue-equipes" class="hidden">
+      <div class="card">
+        <h2>Ajouter / modifier une équipe</h2>
+        <p class="muted" style="margin:-8px 0 14px">Cherche l'équipe : nom, logo, région et roster se pré-remplissent depuis la compétition. Tu n'ajoutes que les comptes Riot (Solo Q).</p>
+        <div style="display:flex;gap:10px;align-items:end">
+          <div style="flex:1"><label>Rechercher une équipe</label><input id="eq-q" placeholder="ex. Karmine" autocomplete="off"></div>
+          <button class="btn-ghost" onclick="chercherEquipe()">Rechercher</button>
+        </div>
+        <div id="eq-sugg"></div>
+        <div id="eq-fiche" class="hidden" style="margin-top:18px"></div>
+      </div>
+      <div class="card">
+        <h2>Équipes en base <span id="eq-count" class="muted" style="font-weight:400"></span></h2>
+        <p class="muted" style="margin:-8px 0 14px">Ce que les clients verront quand ils choisiront un adversaire dans Seasons.</p>
+        <div id="eq-liste"><div class="muted">Chargement…</div></div>
+      </div>
+      <div id="eq-msg" style="min-height:20px;font-size:13.5px"></div>
     </div>
   </div>
 </div>
@@ -209,6 +250,132 @@ async function delUser(username){
   }catch(e){ setMsg('Erreur réseau.',false); }
 }
 
+// ════════════════════════ Base d'équipes ════════════════════════
+var BASE = { teams: [] }, BASE_V = '0', baseChargee = false, FICHE = null, _eqRes = [];
+var SS_ROLES = ['Top','Jgl','Mid','ADC','Sup'];
+function eqMsg(t, ok){ var m=document.getElementById('eq-msg'); if(!m) return; m.textContent=t; m.style.color=ok?'var(--em)':'var(--red)'; }
+function slug(s){ return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''); }
+
+function montrerVue(v){
+  document.getElementById('vue-comptes').classList.toggle('hidden', v!=='comptes');
+  document.getElementById('vue-equipes').classList.toggle('hidden', v!=='equipes');
+  document.getElementById('tab-comptes').classList.toggle('on', v==='comptes');
+  document.getElementById('tab-equipes').classList.toggle('on', v==='equipes');
+  if(v==='equipes' && !baseChargee) chargerBase();
+}
+
+async function lpJson(url){
+  try{ var r=await fetch('/api/lp?url='+encodeURIComponent(url),{ headers:H() }); if(!r.ok) return null; return await r.json(); }catch(_){ return null; }
+}
+
+async function chargerBase(){
+  try{
+    var r = await fetch('/api/store?domains=equipes',{ headers:H() });
+    if(r.ok){ var j=await r.json(); BASE=(j.equipes&&j.equipes.teams)?j.equipes:{teams:[]}; BASE_V=(j.__versions&&j.__versions.equipes)||'0'; }
+  }catch(_){}
+  baseChargee=true; renderListe();
+}
+
+async function chercherEquipe(){
+  var q=(document.getElementById('eq-q').value||'').trim();
+  var box=document.getElementById('eq-sugg');
+  if(q.length<2){ box.innerHTML='<div class="muted" style="padding:8px 2px">Tape au moins 2 lettres.</div>'; return; }
+  box.innerHTML='<div class="muted" style="padding:8px 2px">Recherche…</div>';
+  var url='https://lol.fandom.com/api.php?action=cargoquery&tables=Teams&fields=Name,Region,Image&where=Name%20LIKE%20%22'+encodeURIComponent(q.replace(/"/g,''))+'%25%22%20AND%20IsDisbanded%3D%220%22&order_by=Name&limit=12&format=json&origin=*';
+  var j=await lpJson(url); var rows=(j&&j.cargoquery)||[];
+  _eqRes = rows.map(function(r){ return r.title||{}; });
+  if(!_eqRes.length){ box.innerHTML='<div class="muted" style="padding:8px 2px">Aucune équipe trouvée.</div>'; return; }
+  box.innerHTML='<div class="eq-sugg">'+_eqRes.map(function(t,i){
+    var nm=t.Name||'';
+    return '<div class="eq-it" onclick="prefillIdx('+i+')"><span class="eq-chip">'+esc((nm[0]||'?').toUpperCase())+'</span><span>'+esc(nm)+'</span><span class="eq-reg">'+esc(t.Region||'')+'</span></div>';
+  }).join('')+'</div>';
+}
+function prefillIdx(i){ var t=_eqRes[i]; if(t) prefill(t.Name||'', t.Region||'', t.Image||''); }
+
+async function resoudreLogo(image){
+  if(!image) return '';
+  var url='https://lol.fandom.com/api.php?action=query&titles=File:'+encodeURIComponent(image)+'&prop=imageinfo&iiprop=url&format=json&origin=*';
+  var j=await lpJson(url);
+  try{ var pages=j.query.pages, k=Object.keys(pages)[0]; return pages[k].imageinfo[0].url||''; }catch(_){ return ''; }
+}
+
+async function prefill(name, region, image){
+  document.getElementById('eq-sugg').innerHTML=''; eqMsg('Chargement du roster…', true);
+  var url='https://lol.fandom.com/api.php?action=cargoquery&tables=Players&fields=ID,Role&where=Team%3D%22'+encodeURIComponent(String(name).replace(/"/g,''))+'%22&format=json&origin=*&limit=30';
+  var j=await lpJson(url); var rows=(j&&j.cargoquery)||[];
+  var rm={Top:'Top',Jungle:'Jgl',Mid:'Mid',Bot:'ADC','AD Carry':'ADC',ADC:'ADC',Support:'Sup'};
+  var byRole={}; rows.forEach(function(r){ var t=r.title||{}; var role=rm[t.Role]||t.Role; if(role&&!byRole[role]) byRole[role]=t.ID; });
+  var players=SS_ROLES.map(function(role){ return { name: byRole[role]||'', role:role, accounts:[] }; });
+  var logoUrl=await resoudreLogo(image);
+  FICHE={ id: slug(name), name:name, region:region||'', competition:'', logo:image||'', logoUrl:logoUrl||'', players:players };
+  eqMsg('', true); renderFiche();
+}
+
+function renderFiche(){
+  var f=FICHE, el=document.getElementById('eq-fiche'); if(!f){ el.classList.add('hidden'); return; }
+  el.classList.remove('hidden');
+  var logo = f.logoUrl ? '<img src="'+esc(f.logoUrl)+'" alt="">' : esc((f.name[0]||'?').toUpperCase());
+  var rows=f.players.map(function(p,pi){
+    var liste = p.accounts.length ? p.accounts : [{riotId:'',server:''}];
+    var accts=liste.map(function(a,ai){
+      return '<div class="eq-acct" style="margin-bottom:5px"><input placeholder="Nom#TAG" value="'+esc(a.riotId)+'" oninput="majCompte('+pi+','+ai+',\'riotId\',this.value)"><input placeholder="EUW" style="width:80px" value="'+esc(a.server)+'" oninput="majCompte('+pi+','+ai+',\'server\',this.value)"></div>';
+    }).join('');
+    return '<tr><td><span class="eq-role">'+p.role+'</span></td>'+
+      '<td><input value="'+esc(p.name)+'" oninput="majJoueur('+pi+',this.value)"></td>'+
+      '<td>'+accts+'<button class="eq-add" onclick="ajouterCompte('+pi+')">+ compte</button></td></tr>';
+  }).join('');
+  el.innerHTML=''
+    +'<div style="display:flex;align-items:center;gap:12px;margin-bottom:14px"><span class="eq-chip" style="width:44px;height:44px;font-size:20px">'+logo+'</span>'
+    +'<div style="font-size:18px;font-weight:800">'+esc(f.name)+'</div></div>'
+    +'<div class="row" style="grid-template-columns:1fr 1fr;margin-bottom:14px">'
+    +'<div><label>Région</label><input value="'+esc(f.region)+'" oninput="FICHE.region=this.value"></div>'
+    +'<div><label>Compétition</label><input placeholder="ex. LFL" value="'+esc(f.competition)+'" oninput="FICHE.competition=this.value"></div></div>'
+    +'<div style="overflow-x:auto"><table><thead><tr><th>Rôle</th><th>Pseudo</th><th>Compte(s) Riot — Solo Q</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
+    +'<div style="margin-top:14px;display:flex;gap:10px;justify-content:flex-end"><button class="btn-ghost" onclick="annulerFiche()">Annuler</button><button class="btn-cta" onclick="enregistrerEquipe()">Enregistrer l\'équipe</button></div>';
+}
+function majJoueur(pi,v){ FICHE.players[pi].name=v; }
+function majCompte(pi,ai,champ,v){ if(!FICHE.players[pi].accounts[ai]) FICHE.players[pi].accounts[ai]={riotId:'',server:''}; FICHE.players[pi].accounts[ai][champ]=v; }
+function ajouterCompte(pi){ FICHE.players[pi].accounts.push({riotId:'',server:''}); renderFiche(); }
+function annulerFiche(){ FICHE=null; document.getElementById('eq-fiche').classList.add('hidden'); document.getElementById('eq-q').value=''; }
+
+function enregistrerEquipe(){
+  var f=FICHE; if(!f) return;
+  if(!f.name){ eqMsg('Nom d\'équipe manquant.',false); return; }
+  f.id = f.id || slug(f.name);
+  f.players.forEach(function(p){ p.accounts=(p.accounts||[]).filter(function(a){ return a&&a.riotId&&a.riotId.trim(); }).map(function(a){ return { riotId:a.riotId.trim(), server:(a.server||'').trim().toUpperCase() }; }); });
+  var i=BASE.teams.findIndex(function(t){ return t.id===f.id; });
+  if(i>=0) BASE.teams[i]=f; else BASE.teams.push(f);
+  sauverBase();
+}
+async function sauverBase(){
+  try{
+    var r=await fetch('/api/store',{ method:'PUT', headers:H(), body:JSON.stringify({ domain:'equipes', data:BASE, version:BASE_V }) });
+    if(r.status===409){ var j=await r.json(); var serveur=(j.data&&j.data.teams)?j.data:{teams:[]}; BASE_V=j.version;
+      var parId={}; (serveur.teams||[]).forEach(function(t){ parId[t.id]=t; }); BASE.teams.forEach(function(t){ parId[t.id]=t; });
+      BASE={teams:Object.keys(parId).map(function(k){ return parId[k]; })}; return sauverBase(); }
+    var d=await r.json();
+    if(d.ok){ BASE_V=d.version; eqMsg('Base enregistrée.',true); FICHE=null; document.getElementById('eq-fiche').classList.add('hidden'); document.getElementById('eq-q').value=''; renderListe(); }
+    else eqMsg(d.error||'Erreur.',false);
+  }catch(e){ eqMsg('Erreur réseau.',false); }
+}
+
+function renderListe(){
+  var el=document.getElementById('eq-liste'); var teams=(BASE.teams||[]).slice().sort(function(a,b){ return (a.name||'').localeCompare(b.name||''); });
+  document.getElementById('eq-count').textContent = teams.length ? ('· '+teams.length+' équipe'+(teams.length>1?'s':'')) : '';
+  if(!teams.length){ el.innerHTML='<div class="muted">Aucune équipe en base. Cherche une équipe ci-dessus pour commencer.</div>'; return; }
+  el.innerHTML=teams.map(function(t){
+    var total=(t.players||[]).length||0, remplis=(t.players||[]).filter(function(p){ return (p.accounts||[]).length; }).length;
+    var logo=t.logoUrl?'<img src="'+esc(t.logoUrl)+'" alt="">':esc(((t.name||'?')[0]||'?').toUpperCase());
+    return '<div class="eq-line"><span class="eq-chip">'+logo+'</span>'
+      +'<div><div style="font-weight:700">'+esc(t.name)+'</div><div class="muted">'+esc(t.competition||t.region||'—')+' · '+total+' joueurs · '+remplis+'/'+total+' comptes renseignés</div></div>'
+      +'<div style="margin-left:auto;display:flex;gap:7px"><button class="btn-sm" onclick="editerEquipe(\''+t.id+'\')">Éditer</button>'
+      +'<button class="btn-sm btn-danger" onclick="supprimerEquipe(\''+t.id+'\')">Suppr.</button></div></div>';
+  }).join('');
+}
+function editerEquipe(id){ var t=BASE.teams.find(function(x){ return x.id===id; }); if(!t) return; FICHE=JSON.parse(JSON.stringify(t)); if(!FICHE.players||!FICHE.players.length){ FICHE.players=SS_ROLES.map(function(r){ return {name:'',role:r,accounts:[]}; }); } renderFiche(); document.getElementById('eq-fiche').scrollIntoView({behavior:'smooth'}); }
+function supprimerEquipe(id){ var t=BASE.teams.find(function(x){ return x.id===id; }); if(!t) return; if(!confirm('Supprimer « '+t.name+' » de la base ?')) return; BASE.teams=BASE.teams.filter(function(x){ return x.id!==id; }); sauverBase(); }
+
+var _eqQ=document.getElementById('eq-q'); if(_eqQ) _eqQ.addEventListener('keydown',function(e){ if(e.key==='Enter') chercherEquipe(); });
 document.getElementById('secret').addEventListener('keydown',function(e){ if(e.key==='Enter') unlock(); });
 </script>
 </body>
