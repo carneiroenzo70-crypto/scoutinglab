@@ -90,6 +90,15 @@
   .eq-m-lig{ display:block; width:100%; text-align:left; background:none; border:0; color:var(--fg2); font-size:13.5px; font-weight:600; padding:5px 8px; border-radius:7px; cursor:pointer; }
   .eq-m-lig:hover{ background:var(--bg); color:var(--fg); }
   .eq-role{ font-family:monospace; font-size:11px; font-weight:700; color:var(--em); background:var(--em-dim); border-radius:6px; padding:4px 9px; white-space:nowrap; }
+  .eq-pays-frame{ height:42px; display:flex; align-items:center; gap:10px; padding:0 13px; background:var(--bg); border:1px solid var(--line); border-radius:9px; font-size:14px; font-weight:600; }
+  .eq-flag{ width:24px; height:18px; border-radius:3px; object-fit:cover; box-shadow:0 0 0 1px rgba(255,255,255,.08); }
+  .pl-ov{ display:none; position:fixed; inset:0; z-index:200; background:rgba(3,14,12,.6); align-items:flex-start; justify-content:center; padding:40px 16px; overflow:auto; }
+  .pl-ov.open{ display:flex; }
+  .pl-modal{ width:min(560px,96vw); background:var(--surf); border:1px solid var(--line); border-radius:16px; padding:20px 22px; box-shadow:0 30px 70px -20px rgba(0,0,0,.7); }
+  .pl-modal-h{ font-size:16px; font-weight:800; margin-bottom:14px; }
+  .pl-modal-a{ display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
+  .pl-acct{ display:flex; gap:7px; margin-bottom:6px; }
+  .pl-acct input{ height:36px; }
   /* Identité de page dédiée : barre de marque + en-têtes de vue */
   .topbar{ display:flex; align-items:center; gap:14px; margin-bottom:24px; padding-bottom:18px; border-bottom:1px solid var(--line); }
   .brand{ display:flex; align-items:center; gap:12px; }
@@ -227,8 +236,8 @@
         <div><h1>Base de joueurs</h1><div class="vh-sub">Tous les joueurs — ceux des équipes (repris automatiquement) et les agents libres. Chaque fiche est reliée à la base d'équipes.</div></div>
       </div>
       <div style="display:flex;gap:10px;margin-bottom:14px;align-items:center">
-        <button class="btn-cta" onclick="jrNouvelAgent()">+ Agent libre</button>
-        <span class="muted">Les joueurs sous contrat se gèrent via leur équipe (onglet Base d'équipes).</span>
+        <button class="btn-cta" onclick="jrNouvelAgent()">+ Ajouter un joueur</button>
+        <span class="muted">Un joueur ajouté ici est un agent libre (sans équipe). Les joueurs sous contrat se gèrent via leur équipe.</span>
       </div>
       <div class="jr-cols">
         <div class="card">
@@ -391,6 +400,17 @@ var LIGUES = [
   { name:'Autre',                  pays:'Autre',              continent:'Autre' }
 ];
 function ligueInfo(name){ for(var i=0;i<LIGUES.length;i++){ if(LIGUES[i].name===name) return LIGUES[i]; } return null; }
+// Drapeau du pays/région d'une ligue (image flagcdn ; « eu » pour les ligues
+// régionales européennes). Pas de code → pas de drapeau, juste le nom.
+var PAYS_ISO={ 'France':'fr','Espagne':'es','Allemagne':'de','Italie':'it','Portugal':'pt','Pologne':'pl','Grèce':'gr','Turquie':'tr','Corée':'kr','Chine':'cn','Japon':'jp','Amérique du Nord':'us','Brésil / LATAM':'br','Ligue principale':'eu','Europe du Nord':'eu','Benelux':'eu','Balkans':'eu' };
+function paysFlag(pays){ var iso=PAYS_ISO[pays]; return iso ? 'https://flagcdn.com/24x18/'+iso+'.png' : ''; }
+// Contenu de la frame « Pays » : drapeau + nom du pays, déduits de la ligue choisie.
+function paysFrame(league){
+  var inf=league?ligueInfo(league):null;
+  if(!inf){ return '<span class="muted">— choisis une ligue —</span>'; }
+  var fl=paysFlag(inf.pays);
+  return (fl?'<img src="'+fl+'" alt="" class="eq-flag">':'')+'<span>'+esc(inf.pays)+'</span>';
+}
 // <select> groupé continent → pays, pour choisir la ligue d'une équipe.
 function ligueOptions(sel){
   var parCont={}, ordre=[];
@@ -478,21 +498,23 @@ function renderFiche(){
   el.classList.remove('hidden');
   var logo = f.logoUrl ? '<img src="'+esc(f.logoUrl)+'" alt="">' : esc((f.name[0]||'?').toUpperCase());
   var rows=f.players.map(function(p,pi){
-    var liste = p.accounts.length ? p.accounts : [{riotId:'',server:''}];
-    var accts=liste.map(function(a,ai){
-      return '<div class="eq-acct" style="margin-bottom:5px"><input placeholder="Nom#TAG" value="'+esc(a.riotId)+'" oninput="majCompte('+pi+','+ai+',\'riotId\',this.value)"><input placeholder="EUW" style="width:80px" value="'+esc(a.server)+'" oninput="majCompte('+pi+','+ai+',\'server\',this.value)"></div>';
-    }).join('');
-    return '<tr><td><span class="eq-role">'+p.role+'</span></td>'+
-      '<td><input value="'+esc(p.name)+'" oninput="majJoueur('+pi+',this.value)"></td>'+
-      '<td>'+accts+'<button class="eq-add" onclick="ajouterCompte('+pi+')">+ compte</button></td></tr>';
+    var cell;
+    if(p.name && p.name.trim()){
+      var cs=(p.accounts&&p.accounts.length)?p.accounts.map(function(a){return a.riotId;}).filter(Boolean).join(' · '):'aucun compte';
+      cell='<span style="font-weight:700">'+esc(p.name)+'</span><span class="muted" style="margin-left:8px;font-size:11.5px">'+esc(cs)+'</span>'
+        +'<button class="btn-sm" style="margin-left:10px" onclick="plOuvrir({mode:\'team\',idx:'+pi+'})">Modifier</button>';
+    } else {
+      cell='<button class="eq-add" onclick="plOuvrir({mode:\'team\',idx:'+pi+'})">+ Ajouter un joueur</button>';
+    }
+    return '<tr><td style="width:62px;vertical-align:middle"><span class="eq-role">'+p.role+'</span></td><td style="vertical-align:middle">'+cell+'</td></tr>';
   }).join('');
   el.innerHTML=''
     +'<div style="display:flex;align-items:center;gap:12px;margin-bottom:14px"><span class="eq-chip" style="width:44px;height:44px;font-size:20px">'+logo+'</span>'
     +'<input value="'+esc(f.name)+'" placeholder="Nom de l\'équipe" oninput="FICHE.name=this.value" style="flex:1;min-width:0;font-size:18px;font-weight:800;background:var(--bg);border:1px solid var(--line);border-radius:9px;height:44px;padding:0 12px;color:var(--fg)"></div>'
     +'<div class="row" style="grid-template-columns:1fr 1fr;margin-bottom:14px">'
-    +'<div><label>Région</label><input value="'+esc(f.region)+'" oninput="FICHE.region=this.value"></div>'
-    +'<div><label>Ligue</label><select onchange="FICHE.league=this.value;FICHE.competition=this.value">'+ligueOptions(f.league||f.competition||'')+'</select></div></div>'
-    +'<div style="overflow-x:auto"><table><thead><tr><th>Rôle</th><th>Pseudo</th><th>Compte(s) Riot — Solo Q</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
+    +'<div><label>Ligue</label><select onchange="FICHE.league=this.value;FICHE.competition=this.value;renderFiche()">'+ligueOptions(f.league||f.competition||'')+'</select></div>'
+    +'<div><label>Pays</label><div class="eq-pays-frame">'+paysFrame(f.league||f.competition||'')+'</div></div></div>'
+    +'<div style="overflow-x:auto"><table><thead><tr><th>Rôle</th><th>Joueur</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
     +'<div style="margin-top:14px;display:flex;gap:10px;justify-content:flex-end"><button class="btn-ghost" onclick="annulerFiche()">Annuler</button><button class="btn-cta" onclick="enregistrerEquipe()">Enregistrer l\'équipe</button></div>';
 }
 function majJoueur(pi,v){ FICHE.players[pi].name=v; }
@@ -510,6 +532,8 @@ function enregistrerEquipe(){
   // roster optionnel), et on nettoie les comptes vides.
   f.players=(f.players||[]).filter(function(p){ return p.name && p.name.trim(); });
   f.players.forEach(function(p){ p.name=p.name.trim(); p.accounts=(p.accounts||[]).filter(function(a){ return a&&a.riotId&&a.riotId.trim(); }).map(function(a){ return { riotId:a.riotId.trim(), server:(a.server||'').trim().toUpperCase() }; }); });
+  // Fiches joueurs saisies via le modal (vrai nom, nationalité…) → couche fiches globale.
+  if(f._fiches){ BASE.fiches=BASE.fiches||{}; Object.keys(f._fiches).forEach(function(k){ BASE.fiches[k]=f._fiches[k]; }); delete f._fiches; }
   var i=BASE.teams.findIndex(function(t){ return t.id===f.id; });
   if(i>=0) BASE.teams[i]=f; else BASE.teams.push(f);
   sauverBase();
@@ -678,11 +702,66 @@ function jrRenderFiche(){
 function jrMajCompte(ai,champ,v){ if(!JR_EDIT.accounts[ai]) JR_EDIT.accounts[ai]={riotId:'',server:''}; JR_EDIT.accounts[ai][champ]=v; }
 function jrAjouterCompte(){ JR_EDIT.accounts.push({riotId:'',server:''}); jrRenderFiche(); }
 function jrVersEquipe(id){ montrerVue('equipes'); if(id && typeof editerEquipe==='function') editerEquipe(id); }
-function jrNouvelAgent(){
-  var id=(Date.now().toString(36)+Math.random().toString(36).slice(2,6));
-  BASE.freeAgents=BASE.freeAgents||[];
-  JR_EDIT={ kind:'free', id:id, key:'fa:'+id, name:'', role:'Mid', team:null, accounts:[], realName:'', nationality:'', age:'', languages:'', status:'Agent libre', notes:'' };
-  JR_SEL='fa:'+id; jrRenderFiche();
+function jrNouvelAgent(){ plOuvrir({ mode:'free' }); }
+
+// ── Modal « joueur » partagé : utilisé par « Ajouter un joueur » (Base de joueurs,
+//    agent libre) ET par le roster d'une équipe (joueur rattaché à l'équipe). ──
+var PLM=null;
+function plOuvrir(ctx){
+  var pl;
+  if(ctx.mode==='team'){
+    var p=(FICHE.players&&FICHE.players[ctx.idx])||{ name:'', role:'', accounts:[] };
+    var fi=(FICHE._fiches&&FICHE._fiches[slug(p.name||'')])||((BASE.fiches&&BASE.fiches[slug(p.name||'')])||{});
+    pl={ ctx:ctx, name:p.name||'', role:p.role||'', accounts:JSON.parse(JSON.stringify(p.accounts||[])), realName:fi.realName||'', nationality:fi.nationality||'', age:fi.age||'', languages:fi.languages||'', status:fi.status||'Sous contrat', notes:fi.notes||'', roleFixe:true };
+  } else if(ctx.mode==='free-edit'){
+    var f=(BASE.freeAgents||[]).find(function(x){ return x.id===ctx.id; })||{};
+    pl={ ctx:ctx, name:f.name||'', role:f.role||'Mid', accounts:JSON.parse(JSON.stringify(f.accounts||[])), realName:f.realName||'', nationality:f.nationality||'', age:f.age||'', languages:f.languages||'', status:f.status||'Agent libre', notes:f.notes||'', roleFixe:false };
+  } else {
+    pl={ ctx:{mode:'free'}, name:'', role:'Mid', accounts:[], realName:'', nationality:'', age:'', languages:'', status:'Agent libre', notes:'', roleFixe:false };
+  }
+  PLM=pl; plRender();
+}
+function plRender(){
+  var ov=document.getElementById('pl-ov');
+  if(!ov){ ov=document.createElement('div'); ov.id='pl-ov'; ov.className='pl-ov'; document.body.appendChild(ov); ov.addEventListener('click',function(e){ if(e.target===ov) plFermer(); }); }
+  var f=PLM; if(!f){ ov.innerHTML=''; ov.classList.remove('open'); return; }
+  var accts=(f.accounts.length?f.accounts:[{riotId:'',server:''}]).map(function(a,ai){
+    return '<div class="pl-acct"><input placeholder="Nom#TAG" value="'+esc(a.riotId)+'" oninput="plMajCompte('+ai+',\'riotId\',this.value)"><input placeholder="EUW" style="width:80px" value="'+esc(a.server)+'" oninput="plMajCompte('+ai+',\'server\',this.value)"></div>';
+  }).join('');
+  var roleField = f.roleFixe
+    ? '<div class="jr-f"><label>Rôle</label><div class="eq-pays-frame" style="height:42px">'+esc(f.role||'—')+'</div></div>'
+    : '<div class="jr-f"><label>Rôle</label><select onchange="PLM.role=this.value">'+JR_ROLES.map(function(r){ return '<option'+(f.role===r?' selected':'')+'>'+r+'</option>'; }).join('')+'</select></div>';
+  ov.innerHTML='<div class="pl-modal"><div class="pl-modal-h">'+(f.ctx.mode==='team'?'Joueur de l\'équipe':'Ajouter un joueur')+'</div>'
+    +'<div class="jr-grid2"><div class="jr-f"><label>Pseudo</label><input value="'+esc(f.name)+'" placeholder="Pseudo" oninput="PLM.name=this.value"></div>'+roleField+'</div>'
+    +'<div class="jr-sect"><h3>Comptes Solo Q</h3>'+accts+'<button class="eq-add" onclick="plAjouterCompte()">+ compte</button></div>'
+    +'<div class="jr-sect"><h3>Profil (optionnel)</h3><div class="jr-grid2">'
+    +'<div class="jr-f"><label>Vrai nom</label><input value="'+esc(f.realName)+'" oninput="PLM.realName=this.value"></div>'
+    +'<div class="jr-f"><label>Nationalité</label><input placeholder="ex. France" value="'+esc(f.nationality)+'" oninput="PLM.nationality=this.value"></div>'
+    +'<div class="jr-f"><label>Âge</label><input value="'+esc(f.age)+'" oninput="PLM.age=this.value"></div>'
+    +'<div class="jr-f"><label>Langues</label><input value="'+esc(f.languages)+'" oninput="PLM.languages=this.value"></div>'
+    +'</div></div>'
+    +'<div class="pl-modal-a"><button class="btn-ghost btn-sm" onclick="plFermer()">Annuler</button><button class="btn-cta" onclick="plSave()">Enregistrer</button></div></div>';
+  ov.classList.add('open');
+}
+function plMajCompte(ai,champ,v){ if(!PLM.accounts[ai]) PLM.accounts[ai]={riotId:'',server:''}; PLM.accounts[ai][champ]=v; }
+function plAjouterCompte(){ PLM.accounts.push({riotId:'',server:''}); plRender(); }
+function plFermer(){ PLM=null; var ov=document.getElementById('pl-ov'); if(ov){ ov.classList.remove('open'); ov.innerHTML=''; } }
+function plSave(){
+  var f=PLM; if(!f) return;
+  if(!f.name || !f.name.trim()){ return; }
+  var accounts=(f.accounts||[]).filter(function(a){ return a&&a.riotId&&a.riotId.trim(); }).map(function(a){ return { riotId:a.riotId.trim(), server:(a.server||'').trim().toUpperCase() }; });
+  if(f.ctx.mode==='team'){
+    FICHE.players[f.ctx.idx]={ name:f.name.trim(), role:f.role, accounts:accounts };
+    FICHE._fiches=FICHE._fiches||{}; FICHE._fiches[slug(f.name.trim())]={ realName:f.realName, nationality:f.nationality, age:f.age, languages:f.languages, status:f.status, notes:f.notes };
+    plFermer(); renderFiche();
+  } else {
+    BASE.freeAgents=BASE.freeAgents||[];
+    var id=(f.ctx.mode==='free-edit')?f.ctx.id:(Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+    var rec={ id:id, name:f.name.trim(), role:f.role, accounts:accounts, realName:f.realName, nationality:f.nationality, age:f.age, languages:f.languages, status:f.status||'Agent libre', notes:f.notes };
+    var i=BASE.freeAgents.findIndex(function(x){ return x.id===id; });
+    if(i>=0) BASE.freeAgents[i]=rec; else BASE.freeAgents.push(rec);
+    plFermer(); jrSauver();
+  }
 }
 function jrEnregistrer(){
   var f=JR_EDIT; if(!f) return;
