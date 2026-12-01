@@ -84,7 +84,32 @@
   .view-ic svg{ width:24px; height:24px; }
   .view-head h1{ font-size:22px; margin:0; }
   .view-head .vh-sub{ color:var(--fg2); font-size:13.5px; margin-top:3px; max-width:680px; }
-  @media(max-width:640px){ .row{ grid-template-columns:1fr 1fr; } .view-head h1{ font-size:19px; } }
+  /* Base de joueurs */
+  .jr-cols{ display:grid; grid-template-columns:320px 1fr; gap:16px; align-items:start; }
+  .jr-filtres{ display:flex; gap:6px; margin-bottom:12px; flex-wrap:wrap; }
+  .fchip{ font-size:11px; padding:4px 10px; border-radius:999px; border:1px solid var(--line); color:var(--fg2); cursor:pointer; background:transparent; }
+  .fchip.on{ background:var(--em-dim); color:var(--em); border-color:rgba(45,212,167,.4); }
+  .pl{ display:flex; align-items:center; gap:10px; padding:9px 8px; border-radius:9px; cursor:pointer; border:1px solid transparent; }
+  .pl:hover{ background:var(--surf2); } .pl.sel{ background:var(--em-dim); border-color:rgba(45,212,167,.35); }
+  .pl-av{ width:30px; height:30px; border-radius:8px; background:#1C4A43; color:var(--em); display:grid; place-items:center; font-weight:800; font-size:12px; flex:none; }
+  .pl-nm{ font-weight:700; font-size:13.5px; } .pl-meta{ font-size:11px; color:var(--fg3); }
+  .pl .role{ font-family:monospace; font-size:10px; font-weight:700; color:var(--em); background:var(--em-dim); border-radius:5px; padding:2px 7px; margin-left:auto; flex:none; }
+  .tag-free{ font-size:10px; color:var(--amber); border:1px solid rgba(245,166,35,.4); border-radius:999px; padding:1px 7px; }
+  .fiche-head{ display:flex; gap:16px; align-items:flex-start; margin-bottom:6px; }
+  .fiche-av{ width:60px; height:60px; border-radius:15px; background:#1C4A43; color:var(--em); display:grid; place-items:center; font-weight:800; font-size:26px; flex:none; }
+  .fiche-nm{ font-size:22px; font-weight:800; line-height:1.1; }
+  .teamlink{ display:inline-flex; align-items:center; gap:7px; background:var(--surf2); border:1px solid var(--line); border-radius:9px; padding:6px 11px; font-weight:700; font-size:13px; cursor:pointer; color:var(--fg); }
+  .teamlink .lg{ width:22px; height:22px; border-radius:6px; background:#EEF2F0; color:#0B2F2A; display:grid; place-items:center; font-weight:800; font-size:11px; }
+  .jr-sect{ margin-top:18px; } .jr-sect h3{ font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--fg3); margin:0 0 9px; font-weight:700; }
+  .jr-grid2{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .jr-f label{ display:block; font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:var(--fg3); margin-bottom:4px; }
+  .jr-f input, .jr-f select{ width:100%; height:38px; }
+  .opgg{ font-size:11.5px; font-weight:700; color:var(--em); text-decoration:none; border:1px solid rgba(45,212,167,.4); border-radius:7px; padding:5px 10px; white-space:nowrap; }
+  .stats-soon{ background:var(--bg); border:1px dashed var(--line); border-radius:10px; padding:16px; text-align:center; color:var(--fg3); font-size:12.5px; }
+  .jr-acct{ display:flex; gap:7px; align-items:center; margin-bottom:7px; }
+  .jr-acct input{ height:36px; }
+  @media(max-width:760px){ .jr-cols{ grid-template-columns:1fr; } }
+  @media(max-width:640px){ .row{ grid-template-columns:1fr 1fr; } .view-head h1{ font-size:19px; } .jr-grid2{ grid-template-columns:1fr; } }
 </style>
 </head>
 <body>
@@ -113,6 +138,7 @@
     <div class="tabsbar">
       <button id="tab-comptes" class="tabbtn on" onclick="montrerVue('comptes')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Comptes</button>
       <button id="tab-equipes" class="tabbtn" onclick="montrerVue('equipes')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 6v6c0 5 3.5 8 8 10 4.5-2 8-5 8-10V6z"/></svg>Base d'équipes</button>
+      <button id="tab-joueurs" class="tabbtn" onclick="montrerVue('joueurs')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg>Base de joueurs</button>
     </div>
 
     <div id="vue-comptes">
@@ -168,6 +194,29 @@
         <div id="eq-liste"><div class="muted">Chargement…</div></div>
       </div>
       <div id="eq-msg" style="min-height:20px;font-size:13.5px"></div>
+    </div>
+
+    <div id="vue-joueurs" class="hidden">
+      <div class="view-head">
+        <div class="view-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg></div>
+        <div><h1>Base de joueurs</h1><div class="vh-sub">Tous les joueurs — ceux des équipes (repris automatiquement) et les agents libres. Chaque fiche est reliée à la base d'équipes.</div></div>
+      </div>
+      <div style="display:flex;gap:10px;margin-bottom:14px;align-items:center">
+        <button class="btn-cta" onclick="jrNouvelAgent()">+ Agent libre</button>
+        <span class="muted">Les joueurs sous contrat se gèrent via leur équipe (onglet Base d'équipes).</span>
+      </div>
+      <div class="jr-cols">
+        <div class="card">
+          <div class="search" style="display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:0 11px;margin-bottom:12px">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--fg3)" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4-4"/></svg>
+            <input id="jr-q" placeholder="Rechercher un joueur…" autocomplete="off" oninput="jrRender()" style="flex:1;height:38px;background:transparent;border:0;color:var(--fg);outline:none;font-size:13px">
+          </div>
+          <div id="jr-filtres" class="jr-filtres"></div>
+          <div id="jr-liste"><div class="muted">Chargement…</div></div>
+        </div>
+        <div class="card" id="jr-fiche"><div class="muted" style="padding:16px">Sélectionne un joueur dans la liste, ou ajoute un agent libre.</div></div>
+      </div>
+      <div id="jr-msg" style="min-height:20px;font-size:13.5px;margin-top:10px"></div>
     </div>
   </div>
 </div>
@@ -293,11 +342,12 @@ function eqMsg(t, ok){ var m=document.getElementById('eq-msg'); if(!m) return; m
 function slug(s){ return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''); }
 
 function montrerVue(v){
-  document.getElementById('vue-comptes').classList.toggle('hidden', v!=='comptes');
-  document.getElementById('vue-equipes').classList.toggle('hidden', v!=='equipes');
-  document.getElementById('tab-comptes').classList.toggle('on', v==='comptes');
-  document.getElementById('tab-equipes').classList.toggle('on', v==='equipes');
-  if(v==='equipes' && !baseChargee) chargerBase();
+  ['comptes','equipes','joueurs'].forEach(function(x){
+    document.getElementById('vue-'+x).classList.toggle('hidden', v!==x);
+    document.getElementById('tab-'+x).classList.toggle('on', v===x);
+  });
+  if((v==='equipes'||v==='joueurs') && !baseChargee){ chargerBase().then(function(){ if(v==='joueurs') jrRender(); }); }
+  else if(v==='joueurs') jrRender();
 }
 
 async function lpJson(url){
@@ -386,9 +436,14 @@ function enregistrerEquipe(){
 async function sauverBase(){
   try{
     var r=await fetch('/api/store',{ method:'PUT', headers:H(), body:JSON.stringify({ domain:'equipes', data:BASE, version:BASE_V }) });
-    if(r.status===409){ var j=await r.json(); var serveur=(j.data&&j.data.teams)?j.data:{teams:[]}; BASE_V=j.version;
-      var parId={}; (serveur.teams||[]).forEach(function(t){ parId[t.id]=t; }); BASE.teams.forEach(function(t){ parId[t.id]=t; });
-      BASE={teams:Object.keys(parId).map(function(k){ return parId[k]; })}; return sauverBase(); }
+    if(r.status===409){ var j=await r.json(); var serveur=j.data||{teams:[]}; BASE_V=j.version;
+      var parId={}; (serveur.teams||[]).forEach(function(t){ parId[t.id]=t; }); (BASE.teams||[]).forEach(function(t){ parId[t.id]=t; });
+      // Préserve aussi joueurs/agents libres et fiches (sinon un conflit côté équipes les effacerait).
+      var faId={}; (serveur.freeAgents||[]).forEach(function(x){ faId[x.id]=x; }); (BASE.freeAgents||[]).forEach(function(x){ faId[x.id]=x; });
+      BASE={ teams:Object.keys(parId).map(function(k){ return parId[k]; }),
+             freeAgents:Object.keys(faId).map(function(k){ return faId[k]; }),
+             fiches:Object.assign({}, serveur.fiches||{}, BASE.fiches||{}) };
+      return sauverBase(); }
     var d=await r.json();
     if(d.ok){ BASE_V=d.version; eqMsg('Base enregistrée.',true); FICHE=null; document.getElementById('eq-fiche').classList.add('hidden'); document.getElementById('eq-q').value=''; renderListe(); }
     else eqMsg(d.error||'Erreur.',false);
@@ -410,6 +465,127 @@ function renderListe(){
 }
 function editerEquipe(id){ var t=BASE.teams.find(function(x){ return x.id===id; }); if(!t) return; FICHE=JSON.parse(JSON.stringify(t)); if(!FICHE.players||!FICHE.players.length){ FICHE.players=SS_ROLES.map(function(r){ return {name:'',role:r,accounts:[]}; }); } renderFiche(); document.getElementById('eq-fiche').scrollIntoView({behavior:'smooth'}); }
 function supprimerEquipe(id){ var t=BASE.teams.find(function(x){ return x.id===id; }); if(!t) return; if(!confirm('Supprimer « '+t.name+' » de la base ?')) return; BASE.teams=BASE.teams.filter(function(x){ return x.id!==id; }); sauverBase(); }
+
+// ════════════════════════ Base de joueurs ════════════════════════
+var JR_SEL=null, JR_FILTRE='tous', JR_EDIT=null;
+var JR_ROLES=['Top','Jgl','Mid','ADC','Sup'];
+function jrMsg(t,ok){ var m=document.getElementById('jr-msg'); if(!m) return; m.textContent=t; m.style.color=ok?'var(--em)':'var(--red)'; }
+function jrKey(name){ return 'p:'+slug(name); }
+function jrOpgg(a){ if(!a||!a.riotId) return ''; var parts=String(a.riotId).split('#'); var nm=encodeURIComponent((parts[0]||'').trim()); var tag=encodeURIComponent((parts[1]||'').trim()); var reg=(a.server||'euw').toLowerCase().replace(/[^a-z0-9]/g,'')||'euw'; return 'https://op.gg/lol/summoners/'+reg+'/'+nm+(tag?'-'+tag:''); }
+function jrLeaguepedia(name){ return 'https://lol.fandom.com/wiki/'+encodeURIComponent(String(name||'').replace(/ /g,'_')); }
+
+// Annuaire = joueurs des équipes (repris automatiquement) + agents libres.
+function jrListe(){
+  var out=[];
+  (BASE.teams||[]).forEach(function(t){ (t.players||[]).forEach(function(p){ if(!p.name) return;
+    out.push({ key:jrKey(p.name), name:p.name, role:p.role||'', team:t.name, teamId:t.id, accounts:p.accounts||[], free:false }); }); });
+  (BASE.freeAgents||[]).forEach(function(f){ out.push({ key:'fa:'+f.id, name:f.name||'', role:f.role||'', team:null, accounts:f.accounts||[], free:true, id:f.id }); });
+  return out;
+}
+function jrSetFiltre(f){ JR_FILTRE=f; jrRender(); }
+function jrRender(){
+  if(!document.getElementById('jr-liste')) return;
+  var fl=document.getElementById('jr-filtres');
+  var defs=[['tous','Tous']].concat(JR_ROLES.map(function(r){ return [r,r]; })).concat([['free','Agents libres']]);
+  fl.innerHTML=defs.map(function(d){ return '<span class="fchip'+(JR_FILTRE===d[0]?' on':'')+'" onclick="jrSetFiltre(\''+d[0]+'\')">'+d[1]+'</span>'; }).join('');
+  var q=((document.getElementById('jr-q')||{}).value||'').toLowerCase();
+  var list=jrListe().filter(function(p){
+    if(JR_FILTRE==='free' && !p.free) return false;
+    if(JR_ROLES.indexOf(JR_FILTRE)>=0 && p.role!==JR_FILTRE) return false;
+    if(q && (p.name||'').toLowerCase().indexOf(q)<0) return false;
+    return true;
+  }).sort(function(a,b){ return (a.name||'').localeCompare(b.name||''); });
+  var el=document.getElementById('jr-liste');
+  if(!list.length){ el.innerHTML='<div class="muted" style="padding:12px">Aucun joueur.</div>'; return; }
+  el.innerHTML=list.map(function(p){
+    var meta=p.free?'<span class="tag-free">Agent libre</span>':esc(p.team||'—');
+    return '<div class="pl'+(JR_SEL===p.key?' sel':'')+'" onclick="jrSelect(\''+esc(p.key)+'\')"><span class="pl-av">'+esc(((p.name||'?')[0]||'?').toUpperCase())+'</span><div style="min-width:0"><div class="pl-nm">'+esc(p.name)+'</div><div class="pl-meta">'+meta+'</div></div><span class="role">'+esc(p.role||'')+'</span></div>';
+  }).join('');
+}
+function jrCharger(key){
+  if(key.indexOf('fa:')===0){
+    var f=(BASE.freeAgents||[]).find(function(x){ return 'fa:'+x.id===key; }); if(!f) return null;
+    return { kind:'free', key:key, id:f.id, name:f.name||'', role:f.role||'Mid', team:null, accounts:JSON.parse(JSON.stringify(f.accounts||[])), realName:f.realName||'', nationality:f.nationality||'', age:f.age||'', languages:f.languages||'', status:f.status||'Agent libre', notes:f.notes||'' };
+  }
+  var entry=null, team=null;
+  (BASE.teams||[]).forEach(function(t){ (t.players||[]).forEach(function(p){ if(jrKey(p.name)===key){ entry=p; team=t; } }); });
+  if(!entry) return null;
+  var fi=(BASE.fiches&&BASE.fiches[key])||{};
+  return { kind:'team', key:key, name:entry.name, role:entry.role||'', team:team?team.name:'', teamId:team?team.id:'', accounts:JSON.parse(JSON.stringify(entry.accounts||[])), realName:fi.realName||'', nationality:fi.nationality||'', age:fi.age||'', languages:fi.languages||'', status:fi.status||'Sous contrat', notes:fi.notes||'' };
+}
+function jrSelect(key){ JR_EDIT=jrCharger(key); JR_SEL=key; jrRender(); jrRenderFiche(); }
+function jrRenderFiche(){
+  var f=JR_EDIT, el=document.getElementById('jr-fiche'); if(!f){ el.innerHTML='<div class="muted" style="padding:16px">Sélectionne un joueur…</div>'; return; }
+  var ro = f.kind==='team';
+  var accts=(f.accounts.length?f.accounts:[{riotId:'',server:''}]).map(function(a,ai){
+    var og=jrOpgg(a);
+    return '<div class="jr-acct"><input placeholder="Nom#TAG" value="'+esc(a.riotId)+'" oninput="jrMajCompte('+ai+',\'riotId\',this.value)"><input placeholder="EUW" style="width:80px" value="'+esc(a.server)+'" oninput="jrMajCompte('+ai+',\'server\',this.value)">'+(og?'<a class="opgg" href="'+esc(og)+'" target="_blank" rel="noopener">OP.GG ↗</a>':'')+'</div>';
+  }).join('');
+  var teamBadge = ro
+    ? '<span class="teamlink" onclick="jrVersEquipe(\''+esc(f.teamId)+'\')"><span class="lg">'+esc(((f.team||'?')[0]||'?').toUpperCase())+'</span>'+esc(f.team)+' →</span>'
+    : '<span class="tag-free" style="padding:4px 10px">Agent libre</span>';
+  el.innerHTML=''
+    +'<div class="fiche-head"><span class="fiche-av">'+esc(((f.name||'?')[0]||'?').toUpperCase())+'</span><div style="flex:1;min-width:0">'
+    +(ro ? '<div class="fiche-nm">'+esc(f.name)+'</div>' : '<input class="fiche-nm" style="width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;height:42px;padding:0 10px;color:var(--fg)" placeholder="Pseudo" value="'+esc(f.name)+'" oninput="JR_EDIT.name=this.value">')
+    +'<div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="font-family:monospace;font-size:11px;font-weight:700;color:var(--em);background:var(--em-dim);border-radius:6px;padding:4px 9px">'+esc(f.role||'—')+'</span>'+teamBadge+'</div>'
+    +'</div>'+(f.kind==='free'?'<button class="btn-sm btn-danger" onclick="jrSupprimer()">Supprimer</button>':'')+'</div>'
+    +'<div class="jr-sect"><h3>Comptes Solo Q</h3>'+accts+'<button class="eq-add" onclick="jrAjouterCompte()">+ compte</button></div>'
+    +'<div class="jr-sect"><h3>Profil</h3><div class="jr-grid2">'
+    +(ro ? '' : '<div class="jr-f"><label>Rôle</label><select onchange="JR_EDIT.role=this.value">'+JR_ROLES.map(function(r){ return '<option'+(f.role===r?' selected':'')+'>'+r+'</option>'; }).join('')+'</select></div>')
+    +'<div class="jr-f"><label>Vrai nom</label><input value="'+esc(f.realName)+'" oninput="JR_EDIT.realName=this.value"></div>'
+    +'<div class="jr-f"><label>Nationalité</label><input placeholder="ex. France" value="'+esc(f.nationality)+'" oninput="JR_EDIT.nationality=this.value"></div>'
+    +'<div class="jr-f"><label>Âge</label><input placeholder="ex. 21" value="'+esc(f.age)+'" oninput="JR_EDIT.age=this.value"></div>'
+    +'<div class="jr-f"><label>Langues</label><input placeholder="ex. Français, Anglais" value="'+esc(f.languages)+'" oninput="JR_EDIT.languages=this.value"></div>'
+    +'<div class="jr-f"><label>Statut</label><input value="'+esc(f.status)+'" oninput="JR_EDIT.status=this.value"></div>'
+    +'</div><div style="margin-top:10px;font-size:12px"><a style="color:var(--em);text-decoration:none" href="'+esc(jrLeaguepedia(f.name))+'" target="_blank" rel="noopener">Leaguepedia ↗</a></div></div>'
+    +'<div class="jr-sect"><h3>Notes</h3><textarea style="width:100%;min-height:60px;background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--fg);padding:9px;font-family:inherit;font-size:13px" placeholder="Observations libres…" oninput="JR_EDIT.notes=this.value">'+esc(f.notes)+'</textarea></div>'
+    +'<div class="jr-sect"><h3>Stats Solo Q &amp; compétitives</h3><div class="stats-soon">Chargées automatiquement depuis le scouting — <b>à venir</b>. Jamais de chiffres saisis à la main.</div></div>'
+    +'<div style="margin-top:16px;display:flex;justify-content:flex-end"><button class="btn-cta" onclick="jrEnregistrer()">Enregistrer la fiche</button></div>';
+}
+function jrMajCompte(ai,champ,v){ if(!JR_EDIT.accounts[ai]) JR_EDIT.accounts[ai]={riotId:'',server:''}; JR_EDIT.accounts[ai][champ]=v; }
+function jrAjouterCompte(){ JR_EDIT.accounts.push({riotId:'',server:''}); jrRenderFiche(); }
+function jrVersEquipe(id){ montrerVue('equipes'); if(id && typeof editerEquipe==='function') editerEquipe(id); }
+function jrNouvelAgent(){
+  var id=(Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+  BASE.freeAgents=BASE.freeAgents||[];
+  JR_EDIT={ kind:'free', id:id, key:'fa:'+id, name:'', role:'Mid', team:null, accounts:[], realName:'', nationality:'', age:'', languages:'', status:'Agent libre', notes:'' };
+  JR_SEL='fa:'+id; jrRenderFiche();
+}
+function jrEnregistrer(){
+  var f=JR_EDIT; if(!f) return;
+  if(!f.name || !f.name.trim()){ jrMsg('Pseudo manquant.',false); return; }
+  var accounts=(f.accounts||[]).filter(function(a){ return a&&a.riotId&&a.riotId.trim(); }).map(function(a){ return { riotId:a.riotId.trim(), server:(a.server||'').trim().toUpperCase() }; });
+  if(f.kind==='free'){
+    BASE.freeAgents=BASE.freeAgents||[];
+    var rec={ id:f.id, name:f.name.trim(), role:f.role, accounts:accounts, realName:f.realName, nationality:f.nationality, age:f.age, languages:f.languages, status:f.status, notes:f.notes };
+    var i=BASE.freeAgents.findIndex(function(x){ return x.id===f.id; });
+    if(i>=0) BASE.freeAgents[i]=rec; else BASE.freeAgents.push(rec);
+    JR_SEL='fa:'+f.id;
+  } else {
+    (BASE.teams||[]).forEach(function(t){ (t.players||[]).forEach(function(p){ if(jrKey(p.name)===f.key){ p.accounts=accounts; } }); });
+    BASE.fiches=BASE.fiches||{};
+    BASE.fiches[f.key]={ realName:f.realName, nationality:f.nationality, age:f.age, languages:f.languages, status:f.status, notes:f.notes };
+  }
+  jrSauver();
+}
+function jrSupprimer(){
+  var f=JR_EDIT; if(!f||f.kind!=='free') return;
+  if(!confirm('Supprimer l\'agent libre « '+(f.name||'')+' » ?')) return;
+  BASE.freeAgents=(BASE.freeAgents||[]).filter(function(x){ return x.id!==f.id; });
+  JR_EDIT=null; JR_SEL=null; jrSauver();
+}
+async function jrSauver(){
+  try{
+    var r=await fetch('/api/store',{ method:'PUT', headers:H(), body:JSON.stringify({ domain:'equipes', data:BASE, version:BASE_V }) });
+    if(r.status===409){ var j=await r.json(); var srv=j.data||{}; BASE_V=j.version;
+      var mergeId=function(a,b){ var m={}; (a||[]).forEach(function(x){ m[x.id]=x; }); (b||[]).forEach(function(x){ m[x.id]=x; }); return Object.keys(m).map(function(k){ return m[k]; }); };
+      BASE={ teams:mergeId(srv.teams,BASE.teams), freeAgents:mergeId(srv.freeAgents,BASE.freeAgents), fiches:Object.assign({},srv.fiches||{},BASE.fiches||{}) };
+      return jrSauver(); }
+    var d=await r.json();
+    if(d.ok){ BASE_V=d.version; jrMsg('Fiche enregistrée.',true); jrRender(); jrRenderFiche(); if(typeof renderListe==='function') renderListe(); }
+    else jrMsg(d.error||'Erreur.',false);
+  }catch(e){ jrMsg('Erreur réseau.',false); }
+}
 
 var _eqQ=document.getElementById('eq-q'); if(_eqQ) _eqQ.addEventListener('keydown',function(e){ if(e.key==='Enter') chercherEquipe(); });
 document.getElementById('secret').addEventListener('keydown',function(e){ if(e.key==='Enter') unlock(); });
