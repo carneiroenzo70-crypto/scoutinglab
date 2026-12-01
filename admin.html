@@ -69,6 +69,9 @@
   .eq-acct input{ height:34px; }
   .eq-add{ height:30px; padding:0 10px; font-size:12px; color:var(--em); background:transparent; border:1px dashed var(--line); border-radius:7px; cursor:pointer; }
   .eq-line{ display:flex; align-items:center; gap:11px; padding:11px 12px; border:1px solid var(--line); border-radius:10px; margin-bottom:9px; }
+  .eq-ligue-h{ font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--em); font-weight:700; margin:18px 0 10px; display:flex; align-items:center; gap:8px; }
+  .eq-ligue-h:first-child{ margin-top:2px; }
+  .eq-ligue-h::after{ content:""; flex:1; height:1px; background:var(--line); }
   .eq-role{ font-family:monospace; font-size:11px; font-weight:700; color:var(--em); background:var(--em-dim); border-radius:6px; padding:4px 9px; white-space:nowrap; }
   /* Identité de page dédiée : barre de marque + en-têtes de vue */
   .topbar{ display:flex; align-items:center; gap:14px; margin-bottom:24px; padding-bottom:18px; border-bottom:1px solid var(--line); }
@@ -190,7 +193,8 @@
       </div>
       <div class="card">
         <h2>Équipes en base <span id="eq-count" class="muted" style="font-weight:400"></span></h2>
-        <p class="muted" style="margin:-8px 0 14px">Ce que les clients verront quand ils choisiront un adversaire dans Seasons.</p>
+        <p class="muted" style="margin:-8px 0 12px">Ce que les clients verront quand ils choisiront un adversaire dans Seasons. Vue globale ou filtrée par ligue.</p>
+        <div id="eq-filtres" class="jr-filtres" style="margin-bottom:14px"></div>
         <div id="eq-liste"><div class="muted">Chargement…</div></div>
       </div>
       <div id="eq-msg" style="min-height:20px;font-size:13.5px"></div>
@@ -450,18 +454,49 @@ async function sauverBase(){
   }catch(e){ eqMsg('Erreur réseau.',false); }
 }
 
+var EQ_LIGUE='toutes';
+function eqLigueDe(t){ return ((t.competition||'').trim()) || 'Autre'; }
+function eqSetLigue(l){ EQ_LIGUE=l; renderListe(); }
 function renderListe(){
-  var el=document.getElementById('eq-liste'); var teams=(BASE.teams||[]).slice().sort(function(a,b){ return (a.name||'').localeCompare(b.name||''); });
+  var el=document.getElementById('eq-liste'); var fb=document.getElementById('eq-filtres');
+  var teams=(BASE.teams||[]);
   document.getElementById('eq-count').textContent = teams.length ? ('· '+teams.length+' équipe'+(teams.length>1?'s':'')) : '';
+  // Ligues distinctes présentes
+  var ligues=[]; teams.forEach(function(t){ var l=eqLigueDe(t); if(ligues.indexOf(l)<0) ligues.push(l); });
+  ligues.sort(function(a,b){ return a.localeCompare(b); });
+  // Si la ligue filtrée n'existe plus, revenir à « Toutes »
+  if(EQ_LIGUE!=='toutes' && ligues.indexOf(EQ_LIGUE)<0) EQ_LIGUE='toutes';
+  if(fb){
+    var cnt=function(l){ return teams.filter(function(t){ return eqLigueDe(t)===l; }).length; };
+    fb.innerHTML=[['toutes','Toutes']].concat(ligues.map(function(l){ return [l,l]; })).map(function(d){
+      var lbl = d[0]==='toutes' ? 'Toutes' : (esc(d[1])+' <span style="opacity:.55">('+cnt(d[0])+')</span>');
+      return '<span class="fchip'+(EQ_LIGUE===d[0]?' on':'')+'" onclick="eqSetLigue(\''+String(d[0]).replace(/\\/g,'\\\\').replace(/'/g,"\\'")+'\')">'+lbl+'</span>';
+    }).join('');
+  }
   if(!teams.length){ el.innerHTML='<div class="muted">Aucune équipe en base. Cherche une équipe ci-dessus pour commencer.</div>'; return; }
-  el.innerHTML=teams.map(function(t){
+
+  function ligneEquipe(t){
     var total=(t.players||[]).length||0, remplis=(t.players||[]).filter(function(p){ return (p.accounts||[]).length; }).length;
     var logo=t.logoUrl?'<img src="'+esc(t.logoUrl)+'" alt="">':esc(((t.name||'?')[0]||'?').toUpperCase());
     return '<div class="eq-line"><span class="eq-chip">'+logo+'</span>'
-      +'<div><div style="font-weight:700">'+esc(t.name)+'</div><div class="muted">'+esc(t.competition||t.region||'—')+' · '+total+' joueurs · '+remplis+'/'+total+' comptes renseignés</div></div>'
+      +'<div><div style="font-weight:700">'+esc(t.name)+'</div><div class="muted">'+esc(eqLigueDe(t))+(t.region?' · '+esc(t.region):'')+' · '+total+' joueurs · '+remplis+'/'+total+' comptes renseignés</div></div>'
       +'<div style="margin-left:auto;display:flex;gap:7px"><button class="btn-sm" onclick="editerEquipe(\''+t.id+'\')">Éditer</button>'
       +'<button class="btn-sm btn-danger" onclick="supprimerEquipe(\''+t.id+'\')">Suppr.</button></div></div>';
-  }).join('');
+  }
+  var byName=function(a,b){ return (a.name||'').localeCompare(b.name||''); };
+
+  if(EQ_LIGUE==='toutes'){
+    // Vue globale : regroupée par ligue, avec en-tête de section
+    var html='';
+    ligues.forEach(function(l){
+      var grp=teams.filter(function(t){ return eqLigueDe(t)===l; }).sort(byName);
+      if(!grp.length) return;
+      html+='<div class="eq-ligue-h">'+esc(l)+'</div>'+grp.map(ligneEquipe).join('');
+    });
+    el.innerHTML=html;
+  } else {
+    el.innerHTML=teams.filter(function(t){ return eqLigueDe(t)===EQ_LIGUE; }).sort(byName).map(ligneEquipe).join('');
+  }
 }
 function editerEquipe(id){ var t=BASE.teams.find(function(x){ return x.id===id; }); if(!t) return; FICHE=JSON.parse(JSON.stringify(t)); if(!FICHE.players||!FICHE.players.length){ FICHE.players=SS_ROLES.map(function(r){ return {name:'',role:r,accounts:[]}; }); } renderFiche(); document.getElementById('eq-fiche').scrollIntoView({behavior:'smooth'}); }
 function supprimerEquipe(id){ var t=BASE.teams.find(function(x){ return x.id===id; }); if(!t) return; if(!confirm('Supprimer « '+t.name+' » de la base ?')) return; BASE.teams=BASE.teams.filter(function(x){ return x.id!==id; }); sauverBase(); }
