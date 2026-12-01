@@ -205,6 +205,10 @@
           <div style="flex:1"><label>Rechercher une équipe</label><input id="eq-q" placeholder="ex. Karmine" autocomplete="off"></div>
           <button class="btn-ghost" onclick="chercherEquipe()">Rechercher</button>
         </div>
+        <div style="display:flex;align-items:center;gap:10px;margin-top:12px">
+          <button class="btn-cta" onclick="eqNouvelleEquipe()">+ Ajouter une équipe</button>
+          <span class="muted">Saisie manuelle : nom + ligue (le pays suit la ligue). Roster optionnel.</span>
+        </div>
         <div id="eq-sugg"></div>
         <div id="eq-fiche" class="hidden" style="margin-top:18px"></div>
       </div>
@@ -459,6 +463,16 @@ async function prefill(name, region, image){
   eqMsg('', true); renderFiche();
 }
 
+// Ajout manuel : nom + ligue (le pays découle de la ligue). Le roster reste
+// optionnel — il peut être complété plus tard en éditant l'équipe.
+function eqNouvelleEquipe(){
+  var sg=document.getElementById('eq-sugg'); if(sg) sg.innerHTML='';
+  var inp=document.getElementById('eq-q'); if(inp) inp.value='';
+  FICHE={ id:'', name:'', region:'', competition:'', league:'', logo:'', logoUrl:'', players:SS_ROLES.map(function(r){ return { name:'', role:r, accounts:[] }; }) };
+  renderFiche();
+  var ef=document.getElementById('eq-fiche'); if(ef) ef.scrollIntoView({behavior:'smooth'});
+}
+
 function renderFiche(){
   var f=FICHE, el=document.getElementById('eq-fiche'); if(!f){ el.classList.add('hidden'); return; }
   el.classList.remove('hidden');
@@ -474,7 +488,7 @@ function renderFiche(){
   }).join('');
   el.innerHTML=''
     +'<div style="display:flex;align-items:center;gap:12px;margin-bottom:14px"><span class="eq-chip" style="width:44px;height:44px;font-size:20px">'+logo+'</span>'
-    +'<div style="font-size:18px;font-weight:800">'+esc(f.name)+'</div></div>'
+    +'<input value="'+esc(f.name)+'" placeholder="Nom de l\'équipe" oninput="FICHE.name=this.value" style="flex:1;min-width:0;font-size:18px;font-weight:800;background:var(--bg);border:1px solid var(--line);border-radius:9px;height:44px;padding:0 12px;color:var(--fg)"></div>'
     +'<div class="row" style="grid-template-columns:1fr 1fr;margin-bottom:14px">'
     +'<div><label>Région</label><input value="'+esc(f.region)+'" oninput="FICHE.region=this.value"></div>'
     +'<div><label>Ligue</label><select onchange="FICHE.league=this.value;FICHE.competition=this.value">'+ligueOptions(f.league||f.competition||'')+'</select></div></div>'
@@ -488,9 +502,14 @@ function annulerFiche(){ FICHE=null; document.getElementById('eq-fiche').classLi
 
 function enregistrerEquipe(){
   var f=FICHE; if(!f) return;
-  if(!f.name){ eqMsg('Nom d\'équipe manquant.',false); return; }
+  if(!f.name || !f.name.trim()){ eqMsg('Nom d\'équipe manquant.',false); return; }
+  if(!f.league){ eqMsg('Choisis la ligue de l\'équipe.',false); return; }
+  f.name=f.name.trim();
   f.id = f.id || slug(f.name);
-  f.players.forEach(function(p){ p.accounts=(p.accounts||[]).filter(function(a){ return a&&a.riotId&&a.riotId.trim(); }).map(function(a){ return { riotId:a.riotId.trim(), server:(a.server||'').trim().toUpperCase() }; }); });
+  // Roster : on retire les lignes de rôle laissées vides (ajout manuel = nom + ligue,
+  // roster optionnel), et on nettoie les comptes vides.
+  f.players=(f.players||[]).filter(function(p){ return p.name && p.name.trim(); });
+  f.players.forEach(function(p){ p.name=p.name.trim(); p.accounts=(p.accounts||[]).filter(function(a){ return a&&a.riotId&&a.riotId.trim(); }).map(function(a){ return { riotId:a.riotId.trim(), server:(a.server||'').trim().toUpperCase() }; }); });
   var i=BASE.teams.findIndex(function(t){ return t.id===f.id; });
   if(i>=0) BASE.teams[i]=f; else BASE.teams.push(f);
   sauverBase();
