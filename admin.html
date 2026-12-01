@@ -68,7 +68,9 @@
   .eq-acct{ display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
   .eq-acct input{ height:34px; }
   .eq-add{ height:30px; padding:0 10px; font-size:12px; color:var(--em); background:transparent; border:1px dashed var(--line); border-radius:7px; cursor:pointer; }
-  .eq-line{ display:flex; align-items:center; gap:11px; padding:11px 12px; border:1px solid var(--line); border-radius:10px; margin-bottom:9px; }
+  .eq-line{ display:flex; align-items:center; gap:11px; padding:11px 12px; border:1px solid var(--line); border-radius:10px; }
+  .eq-grid{ display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-bottom:4px; }
+  @media(max-width:700px){ .eq-grid{ grid-template-columns:1fr; } }
   .eq-ligue-h{ font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--em); font-weight:700; margin:18px 0 10px; display:flex; align-items:center; gap:8px; }
   .eq-ligue-h:first-child{ margin-top:2px; }
   .eq-ligue-h::after{ content:""; flex:1; height:1px; background:var(--line); }
@@ -572,7 +574,7 @@ function renderListe(){
   var vis=teams.filter(eqMatch);
   var ligues=[]; vis.forEach(function(t){ var l=eqTeamInfo(t).name; if(ligues.indexOf(l)<0) ligues.push(l); }); ligues.sort(function(a,b){return a.localeCompare(b);});
   var html='';
-  ligues.forEach(function(l){ var grp=vis.filter(function(t){ return eqTeamInfo(t).name===l; }).sort(byName); if(!grp.length) return; html+='<div class="eq-ligue-h">'+esc(l)+'</div>'+grp.map(ligneEquipe).join(''); });
+  ligues.forEach(function(l){ var grp=vis.filter(function(t){ return eqTeamInfo(t).name===l; }).sort(byName); if(!grp.length) return; html+='<div class="eq-ligue-h">'+esc(l)+'</div><div class="eq-grid">'+grp.map(ligneEquipe).join('')+'</div>'; });
   el.innerHTML = html || '<div class="muted">Aucune équipe pour ce filtre.</div>';
 }
 function editerEquipe(id){ var t=BASE.teams.find(function(x){ return x.id===id; }); if(!t) return; FICHE=JSON.parse(JSON.stringify(t)); if(!FICHE.players||!FICHE.players.length){ FICHE.players=SS_ROLES.map(function(r){ return {name:'',role:r,accounts:[]}; }); } renderFiche(); document.getElementById('eq-fiche').scrollIntoView({behavior:'smooth'}); }
