@@ -72,6 +72,10 @@
   .eq-ligue-h{ font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--em); font-weight:700; margin:18px 0 10px; display:flex; align-items:center; gap:8px; }
   .eq-ligue-h:first-child{ margin-top:2px; }
   .eq-ligue-h::after{ content:""; flex:1; height:1px; background:var(--line); }
+  #eq-filtres{ align-items:center; }
+  .eq-flabel{ font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--fg3); font-weight:700; }
+  .eq-fsel{ height:38px; padding:0 12px; background:var(--bg); border:1px solid var(--line); border-radius:9px; color:var(--fg); font-size:13px; font-family:inherit; outline:none; cursor:pointer; min-width:150px; }
+  .eq-fsel:focus{ border-color:var(--em2); }
   .eq-role{ font-family:monospace; font-size:11px; font-weight:700; color:var(--em); background:var(--em-dim); border-radius:6px; padding:4px 9px; white-space:nowrap; }
   /* Identité de page dédiée : barre de marque + en-têtes de vue */
   .topbar{ display:flex; align-items:center; gap:14px; margin-bottom:24px; padding-bottom:18px; border-bottom:1px solid var(--line); }
@@ -341,6 +345,47 @@ async function delUser(username){
 
 // ════════════════════════ Base d'équipes ════════════════════════
 var BASE = { teams: [] }, BASE_V = '0', baseChargee = false, FICHE = null, _eqRes = [];
+
+// Référentiel des LIGUES (championnats réguliers — PAS les tournois ponctuels
+// type EMEA Masters / MSI / Worlds). Organisé par continent → pays. Extensible.
+var LIGUES = [
+  { name:'LEC',                    pays:'EMEA (régional)',    continent:'Europe' },
+  { name:'LFL',                    pays:'France',             continent:'Europe' },
+  { name:'LFL Division 2',         pays:'France',             continent:'Europe' },
+  { name:'Superliga',              pays:'Espagne',            continent:'Europe' },
+  { name:'Prime League',           pays:'Allemagne',          continent:'Europe' },
+  { name:'NLC',                    pays:'Europe du Nord',     continent:'Europe' },
+  { name:'Ultraliga',              pays:'Pologne',            continent:'Europe' },
+  { name:'PG Nationals',           pays:'Italie',             continent:'Europe' },
+  { name:'Liga Portuguesa',        pays:'Portugal',           continent:'Europe' },
+  { name:'Elite Series',           pays:'Benelux',            continent:'Europe' },
+  { name:'Hitpoint Masters',       pays:'Tchéquie / Slovaquie', continent:'Europe' },
+  { name:'Greek Legends League',   pays:'Grèce',              continent:'Europe' },
+  { name:'Esports Balkan League',  pays:'Balkans',            continent:'Europe' },
+  { name:'TCL',                    pays:'Turquie',            continent:'Europe' },
+  { name:'Arabian League',         pays:'MENA',               continent:'Europe' },
+  { name:'LCK',                    pays:'Corée',              continent:'Asie' },
+  { name:'LCK Challengers',        pays:'Corée',              continent:'Asie' },
+  { name:'LPL',                    pays:'Chine',              continent:'Asie' },
+  { name:'LCP',                    pays:'Asie-Pacifique',     continent:'Asie' },
+  { name:'LJL',                    pays:'Japon',              continent:'Asie' },
+  { name:'LTA North',              pays:'Amérique du Nord',   continent:'Amériques' },
+  { name:'LTA South',              pays:'Brésil / LATAM',     continent:'Amériques' },
+  { name:'Autre',                  pays:'Autre',              continent:'Autre' }
+];
+function ligueInfo(name){ for(var i=0;i<LIGUES.length;i++){ if(LIGUES[i].name===name) return LIGUES[i]; } return null; }
+// <select> groupé continent → pays, pour choisir la ligue d'une équipe.
+function ligueOptions(sel){
+  var parCont={}, ordre=[];
+  LIGUES.forEach(function(l){ if(ordre.indexOf(l.continent)<0) ordre.push(l.continent); (parCont[l.continent]=parCont[l.continent]||[]).push(l); });
+  var html='<option value="">— Choisir une ligue —</option>';
+  ordre.forEach(function(cont){
+    html+='<optgroup label="'+esc(cont)+'">';
+    parCont[cont].forEach(function(l){ html+='<option value="'+esc(l.name)+'"'+(sel===l.name?' selected':'')+'>'+esc(l.name)+(l.pays&&l.pays!==l.name?' — '+esc(l.pays):'')+'</option>'; });
+    html+='</optgroup>';
+  });
+  return html;
+}
 var SS_ROLES = ['Top','Jgl','Mid','ADC','Sup'];
 function eqMsg(t, ok){ var m=document.getElementById('eq-msg'); if(!m) return; m.textContent=t; m.style.color=ok?'var(--em)':'var(--red)'; }
 function slug(s){ return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''); }
@@ -397,7 +442,7 @@ async function prefill(name, region, image){
   var byRole={}; rows.forEach(function(r){ var t=r.title||{}; var role=rm[t.Role]||t.Role; if(role&&!byRole[role]) byRole[role]=t.ID; });
   var players=SS_ROLES.map(function(role){ return { name: byRole[role]||'', role:role, accounts:[] }; });
   var logoUrl=await resoudreLogo(image);
-  FICHE={ id: slug(name), name:name, region:region||'', competition:'', logo:image||'', logoUrl:logoUrl||'', players:players };
+  FICHE={ id: slug(name), name:name, region:region||'', competition:'', league:'', logo:image||'', logoUrl:logoUrl||'', players:players };
   eqMsg('', true); renderFiche();
 }
 
@@ -419,7 +464,7 @@ function renderFiche(){
     +'<div style="font-size:18px;font-weight:800">'+esc(f.name)+'</div></div>'
     +'<div class="row" style="grid-template-columns:1fr 1fr;margin-bottom:14px">'
     +'<div><label>Région</label><input value="'+esc(f.region)+'" oninput="FICHE.region=this.value"></div>'
-    +'<div><label>Compétition</label><input placeholder="ex. LFL" value="'+esc(f.competition)+'" oninput="FICHE.competition=this.value"></div></div>'
+    +'<div><label>Ligue</label><select onchange="FICHE.league=this.value;FICHE.competition=this.value">'+ligueOptions(f.league||f.competition||'')+'</select></div></div>'
     +'<div style="overflow-x:auto"><table><thead><tr><th>Rôle</th><th>Pseudo</th><th>Compte(s) Riot — Solo Q</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
     +'<div style="margin-top:14px;display:flex;gap:10px;justify-content:flex-end"><button class="btn-ghost" onclick="annulerFiche()">Annuler</button><button class="btn-cta" onclick="enregistrerEquipe()">Enregistrer l\'équipe</button></div>';
 }
@@ -454,49 +499,62 @@ async function sauverBase(){
   }catch(e){ eqMsg('Erreur réseau.',false); }
 }
 
-var EQ_LIGUE='toutes';
-function eqLigueDe(t){ return ((t.competition||'').trim()) || 'Autre'; }
-function eqSetLigue(l){ EQ_LIGUE=l; renderListe(); }
+var EQ_CONT='tous', EQ_PAYS='tous';
+// La ligue d'une équipe = son champ league (ou l'ancien competition). On en déduit
+// continent + pays via le référentiel LIGUES ; hors référentiel (ex. un tournoi
+// saisi à l'ancienne) → « Non classé », à reclasser en éditant l'équipe.
+function eqTeamLeague(t){ return ((t.league||t.competition||'').trim()); }
+function eqTeamInfo(t){ var l=eqTeamLeague(t); var inf=l?ligueInfo(l):null; return inf || { name:(l||'Non classé'), pays:'Non classé', continent:'Non classé' }; }
+function eqSetCont(c){ EQ_CONT=c; EQ_PAYS='tous'; renderListe(); }
+function eqSetPays(p){ EQ_PAYS=p; renderListe(); }
 function renderListe(){
   var el=document.getElementById('eq-liste'); var fb=document.getElementById('eq-filtres');
   var teams=(BASE.teams||[]);
   document.getElementById('eq-count').textContent = teams.length ? ('· '+teams.length+' équipe'+(teams.length>1?'s':'')) : '';
-  // Ligues distinctes présentes
-  var ligues=[]; teams.forEach(function(t){ var l=eqLigueDe(t); if(ligues.indexOf(l)<0) ligues.push(l); });
-  ligues.sort(function(a,b){ return a.localeCompare(b); });
-  // Si la ligue filtrée n'existe plus, revenir à « Toutes »
-  if(EQ_LIGUE!=='toutes' && ligues.indexOf(EQ_LIGUE)<0) EQ_LIGUE='toutes';
+
+  // Continents / pays présents (déduits des ligues des équipes)
+  var conts=[], paysParCont={};
+  teams.forEach(function(t){ var inf=eqTeamInfo(t);
+    if(conts.indexOf(inf.continent)<0) conts.push(inf.continent);
+    var arr=(paysParCont[inf.continent]=paysParCont[inf.continent]||[]); if(arr.indexOf(inf.pays)<0) arr.push(inf.pays);
+  });
+  conts.sort(function(a,b){return a.localeCompare(b);}); Object.keys(paysParCont).forEach(function(c){ paysParCont[c].sort(function(a,b){return a.localeCompare(b);}); });
+  if(EQ_CONT!=='tous' && conts.indexOf(EQ_CONT)<0){ EQ_CONT='tous'; EQ_PAYS='tous'; }
+  if(EQ_CONT!=='tous' && EQ_PAYS!=='tous' && (paysParCont[EQ_CONT]||[]).indexOf(EQ_PAYS)<0){ EQ_PAYS='tous'; }
+
   if(fb){
-    var cnt=function(l){ return teams.filter(function(t){ return eqLigueDe(t)===l; }).length; };
-    fb.innerHTML=[['toutes','Toutes']].concat(ligues.map(function(l){ return [l,l]; })).map(function(d){
-      var lbl = d[0]==='toutes' ? 'Toutes' : (esc(d[1])+' <span style="opacity:.55">('+cnt(d[0])+')</span>');
-      return '<span class="fchip'+(EQ_LIGUE===d[0]?' on':'')+'" onclick="eqSetLigue(\''+String(d[0]).replace(/\\/g,'\\\\').replace(/'/g,"\\'")+'\')">'+lbl+'</span>';
-    }).join('');
+    var contSel='<select class="eq-fsel" onchange="eqSetCont(this.value)"><option value="tous"'+(EQ_CONT==='tous'?' selected':'')+'>Tous les continents</option>'+conts.map(function(c){ return '<option'+(EQ_CONT===c?' selected':'')+'>'+esc(c)+'</option>'; }).join('')+'</select>';
+    var paysSel='';
+    if(EQ_CONT!=='tous'){
+      paysSel='<select class="eq-fsel" onchange="eqSetPays(this.value)"><option value="tous"'+(EQ_PAYS==='tous'?' selected':'')+'>Tous les pays</option>'+(paysParCont[EQ_CONT]||[]).map(function(p){ return '<option'+(EQ_PAYS===p?' selected':'')+'>'+esc(p)+'</option>'; }).join('')+'</select>';
+    }
+    fb.innerHTML='<span class="eq-flabel">Trier&nbsp;:</span>'+contSel+paysSel;
   }
   if(!teams.length){ el.innerHTML='<div class="muted">Aucune équipe en base. Cherche une équipe ci-dessus pour commencer.</div>'; return; }
 
   function ligneEquipe(t){
+    var inf=eqTeamInfo(t);
     var total=(t.players||[]).length||0, remplis=(t.players||[]).filter(function(p){ return (p.accounts||[]).length; }).length;
     var logo=t.logoUrl?'<img src="'+esc(t.logoUrl)+'" alt="">':esc(((t.name||'?')[0]||'?').toUpperCase());
+    var loc=(inf.pays && inf.pays!=='Non classé')?(' · '+esc(inf.pays)):'';
     return '<div class="eq-line"><span class="eq-chip">'+logo+'</span>'
-      +'<div><div style="font-weight:700">'+esc(t.name)+'</div><div class="muted">'+esc(eqLigueDe(t))+(t.region?' · '+esc(t.region):'')+' · '+total+' joueurs · '+remplis+'/'+total+' comptes renseignés</div></div>'
+      +'<div><div style="font-weight:700">'+esc(t.name)+'</div><div class="muted">'+esc(inf.name)+loc+' · '+total+' joueurs · '+remplis+'/'+total+' comptes renseignés</div></div>'
       +'<div style="margin-left:auto;display:flex;gap:7px"><button class="btn-sm" onclick="editerEquipe(\''+t.id+'\')">Éditer</button>'
       +'<button class="btn-sm btn-danger" onclick="supprimerEquipe(\''+t.id+'\')">Suppr.</button></div></div>';
   }
   var byName=function(a,b){ return (a.name||'').localeCompare(b.name||''); };
 
-  if(EQ_LIGUE==='toutes'){
-    // Vue globale : regroupée par ligue, avec en-tête de section
-    var html='';
-    ligues.forEach(function(l){
-      var grp=teams.filter(function(t){ return eqLigueDe(t)===l; }).sort(byName);
-      if(!grp.length) return;
-      html+='<div class="eq-ligue-h">'+esc(l)+'</div>'+grp.map(ligneEquipe).join('');
-    });
-    el.innerHTML=html;
-  } else {
-    el.innerHTML=teams.filter(function(t){ return eqLigueDe(t)===EQ_LIGUE; }).sort(byName).map(ligneEquipe).join('');
-  }
+  // Filtrage continent / pays
+  var vis=teams.filter(function(t){ var inf=eqTeamInfo(t);
+    if(EQ_CONT!=='tous' && inf.continent!==EQ_CONT) return false;
+    if(EQ_CONT!=='tous' && EQ_PAYS!=='tous' && inf.pays!==EQ_PAYS) return false;
+    return true;
+  });
+  // Regroupement par ligue (en-têtes)
+  var ligues=[]; vis.forEach(function(t){ var l=eqTeamInfo(t).name; if(ligues.indexOf(l)<0) ligues.push(l); }); ligues.sort(function(a,b){return a.localeCompare(b);});
+  var html='';
+  ligues.forEach(function(l){ var grp=vis.filter(function(t){ return eqTeamInfo(t).name===l; }).sort(byName); if(!grp.length) return; html+='<div class="eq-ligue-h">'+esc(l)+'</div>'+grp.map(ligneEquipe).join(''); });
+  el.innerHTML = html || '<div class="muted">Aucune équipe pour ce filtre.</div>';
 }
 function editerEquipe(id){ var t=BASE.teams.find(function(x){ return x.id===id; }); if(!t) return; FICHE=JSON.parse(JSON.stringify(t)); if(!FICHE.players||!FICHE.players.length){ FICHE.players=SS_ROLES.map(function(r){ return {name:'',role:r,accounts:[]}; }); } renderFiche(); document.getElementById('eq-fiche').scrollIntoView({behavior:'smooth'}); }
 function supprimerEquipe(id){ var t=BASE.teams.find(function(x){ return x.id===id; }); if(!t) return; if(!confirm('Supprimer « '+t.name+' » de la base ?')) return; BASE.teams=BASE.teams.filter(function(x){ return x.id!==id; }); sauverBase(); }
