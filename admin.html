@@ -72,10 +72,21 @@
   .eq-ligue-h{ font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--em); font-weight:700; margin:18px 0 10px; display:flex; align-items:center; gap:8px; }
   .eq-ligue-h:first-child{ margin-top:2px; }
   .eq-ligue-h::after{ content:""; flex:1; height:1px; background:var(--line); }
-  #eq-filtres{ align-items:center; }
-  .eq-flabel{ font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--fg3); font-weight:700; }
-  .eq-fsel{ height:38px; padding:0 12px; background:var(--bg); border:1px solid var(--line); border-radius:9px; color:var(--fg); font-size:13px; font-family:inherit; outline:none; cursor:pointer; min-width:150px; }
-  .eq-fsel:focus{ border-color:var(--em2); }
+  #eq-filtres{ position:relative; }
+  .eq-trier-btn{ height:38px; padding:0 14px; background:var(--bg); border:1px solid var(--line); border-radius:9px; color:var(--fg); font-size:13px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:8px; }
+  .eq-trier-btn:hover{ border-color:var(--em2); }
+  .eq-menu{ display:none; position:absolute; z-index:50; top:46px; left:0; right:0; background:var(--surf2); border:1px solid var(--line); border-radius:14px; padding:16px 18px; box-shadow:0 22px 55px -20px rgba(0,0,0,.7); max-height:62vh; overflow:auto; }
+  .eq-menu.open{ display:block; }
+  .eq-m-top{ margin-bottom:12px; padding-bottom:12px; border-bottom:1px solid var(--line); }
+  .eq-m-all{ background:var(--em-dim); color:var(--em); border:0; border-radius:8px; padding:7px 14px; font-weight:700; font-size:13px; cursor:pointer; }
+  .eq-m-cols{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px 24px; }
+  .eq-m-cont{ display:block; width:100%; text-align:left; background:none; border:0; color:var(--fg); font-size:15px; font-weight:800; padding:2px 0 10px; cursor:pointer; }
+  .eq-m-cont:hover{ color:var(--em); }
+  .eq-m-pays{ margin-bottom:12px; }
+  .eq-m-pays-t{ display:block; width:100%; text-align:left; background:none; border:0; color:var(--fg3); font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; font-weight:700; padding:0 0 5px; cursor:pointer; }
+  .eq-m-pays-t:hover{ color:var(--em); }
+  .eq-m-lig{ display:block; width:100%; text-align:left; background:none; border:0; color:var(--fg2); font-size:13.5px; font-weight:600; padding:5px 8px; border-radius:7px; cursor:pointer; }
+  .eq-m-lig:hover{ background:var(--bg); color:var(--fg); }
   .eq-role{ font-family:monospace; font-size:11px; font-weight:700; color:var(--em); background:var(--em-dim); border-radius:6px; padding:4px 9px; white-space:nowrap; }
   /* Identité de page dédiée : barre de marque + en-têtes de vue */
   .topbar{ display:flex; align-items:center; gap:14px; margin-bottom:24px; padding-bottom:18px; border-bottom:1px solid var(--line); }
@@ -349,7 +360,7 @@ var BASE = { teams: [] }, BASE_V = '0', baseChargee = false, FICHE = null, _eqRe
 // Référentiel des LIGUES (championnats réguliers — PAS les tournois ponctuels
 // type EMEA Masters / MSI / Worlds). Organisé par continent → pays. Extensible.
 var LIGUES = [
-  { name:'LEC',                    pays:'EMEA (régional)',    continent:'Europe' },
+  { name:'LEC',                    pays:'Ligue principale',   continent:'Europe' },
   { name:'LFL',                    pays:'France',             continent:'Europe' },
   { name:'LFL Division 2',         pays:'France',             continent:'Europe' },
   { name:'Superliga',              pays:'Espagne',            continent:'Europe' },
@@ -504,31 +515,45 @@ var EQ_CONT='tous', EQ_PAYS='tous';
 // continent + pays via le référentiel LIGUES ; hors référentiel (ex. un tournoi
 // saisi à l'ancienne) → « Non classé », à reclasser en éditant l'équipe.
 function eqTeamLeague(t){ return ((t.league||t.competition||'').trim()); }
-function eqTeamInfo(t){ var l=eqTeamLeague(t); var inf=l?ligueInfo(l):null; return inf || { name:(l||'Non classé'), pays:'Non classé', continent:'Non classé' }; }
-function eqSetCont(c){ EQ_CONT=c; EQ_PAYS='tous'; renderListe(); }
-function eqSetPays(p){ EQ_PAYS=p; renderListe(); }
+function eqTeamInfo(t){ var l=eqTeamLeague(t); var inf=l?ligueInfo(l):null; return inf || { name:'Non classé', pays:'Non classé', continent:'Non classé' }; }
+function escA(s){ return String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
+// Panneau de tri (continent → pays → ligues), construit depuis le référentiel.
+function eqMenuHtml(){
+  var parCont={}, ordreC=[];
+  LIGUES.forEach(function(l){ if(l.name==='Autre') return; if(ordreC.indexOf(l.continent)<0){ ordreC.push(l.continent); parCont[l.continent]={_ordre:[]}; } var pc=parCont[l.continent]; if(pc._ordre.indexOf(l.pays)<0) pc._ordre.push(l.pays); (pc[l.pays]=pc[l.pays]||[]).push(l); });
+  var cols=ordreC.map(function(cont){
+    var pc=parCont[cont];
+    var inner=pc._ordre.map(function(pays){
+      var items=pc[pays].map(function(l){ return '<button class="eq-m-lig" onclick="eqChoisir(\'ligue\',\''+escA(l.name)+'\')">'+esc(l.name)+'</button>'; }).join('');
+      return '<div class="eq-m-pays"><button class="eq-m-pays-t" onclick="eqChoisir(\'pays\',\''+escA(pays)+'\')">'+esc(pays)+'</button>'+items+'</div>';
+    }).join('');
+    return '<div class="eq-m-col"><button class="eq-m-cont" onclick="eqChoisir(\'continent\',\''+escA(cont)+'\')">'+esc(cont)+'</button>'+inner+'</div>';
+  }).join('');
+  return '<div class="eq-m-top"><button class="eq-m-all" onclick="eqChoisir(\'tous\',\'\')">Toutes les ligues</button></div><div class="eq-m-cols">'+cols+'</div>';
+}
+var EQ_SEL={ niveau:'tous', cle:'' };
+function eqSelLabel(){ return EQ_SEL.niveau==='tous' ? 'Toutes les ligues' : EQ_SEL.cle; }
+function eqMatch(t){ var inf=eqTeamInfo(t);
+  if(EQ_SEL.niveau==='tous') return true;
+  if(EQ_SEL.niveau==='continent') return inf.continent===EQ_SEL.cle;
+  if(EQ_SEL.niveau==='pays') return inf.pays===EQ_SEL.cle;
+  if(EQ_SEL.niveau==='ligue') return inf.name===EQ_SEL.cle;
+  return true;
+}
+function eqChoisir(niveau,cle){ EQ_SEL={ niveau:niveau, cle:cle }; eqFermerMenu(); renderListe(); }
+function eqToggleMenu(e){ if(e) e.stopPropagation(); var m=document.getElementById('eq-menu'); if(m) m.classList.toggle('open'); }
+function eqFermerMenu(){ var m=document.getElementById('eq-menu'); if(m) m.classList.remove('open'); }
 function renderListe(){
   var el=document.getElementById('eq-liste'); var fb=document.getElementById('eq-filtres');
   var teams=(BASE.teams||[]);
   document.getElementById('eq-count').textContent = teams.length ? ('· '+teams.length+' équipe'+(teams.length>1?'s':'')) : '';
 
-  // Continents / pays présents (déduits des ligues des équipes)
-  var conts=[], paysParCont={};
-  teams.forEach(function(t){ var inf=eqTeamInfo(t);
-    if(conts.indexOf(inf.continent)<0) conts.push(inf.continent);
-    var arr=(paysParCont[inf.continent]=paysParCont[inf.continent]||[]); if(arr.indexOf(inf.pays)<0) arr.push(inf.pays);
-  });
-  conts.sort(function(a,b){return a.localeCompare(b);}); Object.keys(paysParCont).forEach(function(c){ paysParCont[c].sort(function(a,b){return a.localeCompare(b);}); });
-  if(EQ_CONT!=='tous' && conts.indexOf(EQ_CONT)<0){ EQ_CONT='tous'; EQ_PAYS='tous'; }
-  if(EQ_CONT!=='tous' && EQ_PAYS!=='tous' && (paysParCont[EQ_CONT]||[]).indexOf(EQ_PAYS)<0){ EQ_PAYS='tous'; }
-
   if(fb){
-    var contSel='<select class="eq-fsel" onchange="eqSetCont(this.value)"><option value="tous"'+(EQ_CONT==='tous'?' selected':'')+'>Tous les continents</option>'+conts.map(function(c){ return '<option'+(EQ_CONT===c?' selected':'')+'>'+esc(c)+'</option>'; }).join('')+'</select>';
-    var paysSel='';
-    if(EQ_CONT!=='tous'){
-      paysSel='<select class="eq-fsel" onchange="eqSetPays(this.value)"><option value="tous"'+(EQ_PAYS==='tous'?' selected':'')+'>Tous les pays</option>'+(paysParCont[EQ_CONT]||[]).map(function(p){ return '<option'+(EQ_PAYS===p?' selected':'')+'>'+esc(p)+'</option>'; }).join('')+'</select>';
-    }
-    fb.innerHTML='<span class="eq-flabel">Trier&nbsp;:</span>'+contSel+paysSel;
+    // Panneau de tri façon méga-menu : continent (titre) → pays (sous-titre) → ligues.
+    var aNonClasse = teams.some(function(t){ return eqTeamInfo(t).continent==='Non classé'; });
+    var extra = aNonClasse ? '<div style="border-top:1px solid var(--line);margin-top:12px;padding-top:12px"><button class="eq-m-lig" style="color:var(--amber);max-width:220px" onclick="eqChoisir(\'continent\',\'Non classé\')">Non classé (à reclasser)</button></div>' : '';
+    fb.innerHTML='<button class="eq-trier-btn" onclick="eqToggleMenu(event)"><span style="color:var(--fg3);text-transform:uppercase;font-size:11px;letter-spacing:.05em">Trier :</span> '+esc(eqSelLabel())+' <span style="opacity:.6">▾</span></button>'
+      +'<div id="eq-menu" class="eq-menu">'+eqMenuHtml()+extra+'</div>';
   }
   if(!teams.length){ el.innerHTML='<div class="muted">Aucune équipe en base. Cherche une équipe ci-dessus pour commencer.</div>'; return; }
 
@@ -544,13 +569,7 @@ function renderListe(){
   }
   var byName=function(a,b){ return (a.name||'').localeCompare(b.name||''); };
 
-  // Filtrage continent / pays
-  var vis=teams.filter(function(t){ var inf=eqTeamInfo(t);
-    if(EQ_CONT!=='tous' && inf.continent!==EQ_CONT) return false;
-    if(EQ_CONT!=='tous' && EQ_PAYS!=='tous' && inf.pays!==EQ_PAYS) return false;
-    return true;
-  });
-  // Regroupement par ligue (en-têtes)
+  var vis=teams.filter(eqMatch);
   var ligues=[]; vis.forEach(function(t){ var l=eqTeamInfo(t).name; if(ligues.indexOf(l)<0) ligues.push(l); }); ligues.sort(function(a,b){return a.localeCompare(b);});
   var html='';
   ligues.forEach(function(l){ var grp=vis.filter(function(t){ return eqTeamInfo(t).name===l; }).sort(byName); if(!grp.length) return; html+='<div class="eq-ligue-h">'+esc(l)+'</div>'+grp.map(ligneEquipe).join(''); });
@@ -681,6 +700,7 @@ async function jrSauver(){
 }
 
 var _eqQ=document.getElementById('eq-q'); if(_eqQ) _eqQ.addEventListener('keydown',function(e){ if(e.key==='Enter') chercherEquipe(); });
+document.addEventListener('click',function(e){ var f=document.getElementById('eq-filtres'); if(f && !f.contains(e.target)) { if(typeof eqFermerMenu==='function') eqFermerMenu(); } });
 document.getElementById('secret').addEventListener('keydown',function(e){ if(e.key==='Enter') unlock(); });
 </script>
 </body>
