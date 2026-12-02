@@ -132,12 +132,13 @@
   .fchip.on{ background:var(--em-dim); color:var(--em); border-color:rgba(45,212,167,.4); }
   .pl{ display:flex; align-items:center; gap:10px; padding:9px 8px; border-radius:9px; cursor:pointer; border:1px solid transparent; }
   .pl:hover{ background:var(--surf2); } .pl.sel{ background:var(--em-dim); border-color:rgba(45,212,167,.35); }
-  .pl-av{ width:30px; height:30px; border-radius:8px; background:#1C4A43; color:var(--em); display:grid; place-items:center; font-weight:800; font-size:12px; flex:none; }
+  .pl-av{ width:30px; height:30px; border-radius:8px; background:#1C4A43; color:var(--em); display:grid; place-items:center; font-weight:800; font-size:12px; flex:none; overflow:hidden; }
+  .pl-av img, .fiche-av img{ width:100%; height:100%; object-fit:cover; display:block; }
   .pl-nm{ font-weight:700; font-size:13.5px; } .pl-meta{ font-size:11px; color:var(--fg3); }
   .pl .role{ font-family:monospace; font-size:10px; font-weight:700; color:var(--em); background:var(--em-dim); border-radius:5px; padding:2px 7px; margin-left:auto; flex:none; }
   .tag-free{ font-size:10px; color:var(--amber); border:1px solid rgba(245,166,35,.4); border-radius:999px; padding:1px 7px; }
   .fiche-head{ display:flex; gap:16px; align-items:flex-start; margin-bottom:6px; }
-  .fiche-av{ width:60px; height:60px; border-radius:15px; background:#1C4A43; color:var(--em); display:grid; place-items:center; font-weight:800; font-size:26px; flex:none; }
+  .fiche-av{ width:60px; height:60px; border-radius:15px; background:#1C4A43; color:var(--em); display:grid; place-items:center; font-weight:800; font-size:26px; flex:none; overflow:hidden; }
   .fiche-nm{ font-size:22px; font-weight:800; line-height:1.1; }
   .teamlink{ display:inline-flex; align-items:center; gap:7px; background:var(--surf2); border:1px solid var(--line); border-radius:9px; padding:6px 11px; font-weight:700; font-size:13px; cursor:pointer; color:var(--fg); }
   .teamlink .lg{ width:22px; height:22px; border-radius:6px; background:#EEF2F0; color:#0B2F2A; display:grid; place-items:center; font-weight:800; font-size:11px; }
@@ -512,7 +513,7 @@ function renderFiche(){
     var role='<span class="eq-rolewrap"><span class="eq-role">'+p.role+'</span></span>';
     if(p.name && p.name.trim()){
       var accs=(p.accounts&&p.accounts.length)?p.accounts.map(function(a){return a.riotId;}).filter(Boolean):[];
-      var av='<span class="pl-av">'+esc((p.name.trim()[0]||'?').toUpperCase())+'</span>';
+      var av='<span class="pl-av">'+avInner(p.name,fichePhoto(p.name))+'</span>';
       var accLine=accs.length?esc(accs.join('   ·   ')):'Aucun compte';
       var id='<div class="eq-rr-id"><div class="eq-rr-name">'+esc(p.name)+(accs.length?'<span class="eq-rr-count">'+accs.length+' cpt</span>':'')+'</div>'
         +'<div class="eq-rr-acc" title="'+esc(accs.join(' · '))+'">'+accLine+'</div></div>';
@@ -571,7 +572,7 @@ function eqImportListe(){
   if(!list.length){ box.innerHTML='<div class="muted" style="padding:12px">Aucun joueur dans la base.</div>'; return; }
   box.innerHTML=list.slice(0,80).map(function(p){
     var meta=p.free?'<span class="tag-free">Agent libre</span>':esc(p.team||'—');
-    return '<div class="pl" onclick="eqImportChoisir(\''+escA(p.key)+'\')"><span class="pl-av">'+esc(((p.name||'?')[0]||'?').toUpperCase())+'</span><div style="min-width:0"><div class="pl-nm">'+esc(p.name)+'</div><div class="pl-meta">'+meta+'</div></div><span class="role">'+esc(p.role||'')+'</span></div>';
+    return '<div class="pl" onclick="eqImportChoisir(\''+escA(p.key)+'\')"><span class="pl-av">'+avInner(p.name,fichePhoto(p.name))+'</span><div style="min-width:0"><div class="pl-nm">'+esc(p.name)+'</div><div class="pl-meta">'+meta+'</div></div><span class="role">'+esc(p.role||'')+'</span></div>';
   }).join('');
 }
 function eqImportChoisir(key){
@@ -694,6 +695,9 @@ function jrMsg(t,ok){ var m=document.getElementById('jr-msg'); if(!m) return; m.
 function jrKey(name){ return 'p:'+slug(name); }
 function jrOpgg(a){ if(!a||!a.riotId) return ''; var parts=String(a.riotId).split('#'); var nm=encodeURIComponent((parts[0]||'').trim()); var tag=encodeURIComponent((parts[1]||'').trim()); var reg=(a.server||'euw').toLowerCase().replace(/[^a-z0-9]/g,'')||'euw'; return 'https://op.gg/lol/summoners/'+reg+'/'+nm+(tag?'-'+tag:''); }
 function jrLeaguepedia(name){ return 'https://lol.fandom.com/wiki/'+encodeURIComponent(String(name||'').replace(/ /g,'_')); }
+// Photo du joueur (depuis sa fiche globale, clé = slug du pseudo) + rendu d'avatar.
+function fichePhoto(name){ try{ var fi=(BASE.fiches||{})['p:'+slug(name)]||(BASE.fiches||{})[slug(name)]; return (fi&&fi.photo)||''; }catch(e){ return ''; } }
+function avInner(name,photo){ return photo?'<img src="'+esc(photo)+'" alt="" loading="lazy">':esc((String(name||'?')[0]||'?').toUpperCase()); }
 function jrKpi(label,val){ return '<div style="flex:1;min-width:62px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 10px;text-align:center"><div style="font-size:18px;font-weight:800">'+esc(val)+'</div><div style="font-size:10px;color:var(--fg3);text-transform:uppercase;letter-spacing:.04em;margin-top:2px">'+esc(label)+'</div></div>'; }
 function jrCompHtml(c){
   if(!c) return '<div class="jr-sect"><h3>Fiche compétitive</h3><div class="stats-soon">Aucun historique compétitif récent trouvé.</div></div>';
@@ -737,19 +741,19 @@ function jrRender(){
   if(!list.length){ el.innerHTML='<div class="muted" style="padding:12px">Aucun joueur.</div>'; return; }
   el.innerHTML=list.map(function(p){
     var meta=p.free?'<span class="tag-free">Agent libre</span>':esc(p.team||'—');
-    return '<div class="pl'+(JR_SEL===p.key?' sel':'')+'" onclick="jrSelect(\''+esc(p.key)+'\')"><span class="pl-av">'+esc(((p.name||'?')[0]||'?').toUpperCase())+'</span><div style="min-width:0"><div class="pl-nm">'+esc(p.name)+'</div><div class="pl-meta">'+meta+'</div></div><span class="role">'+esc(p.role||'')+'</span></div>';
+    return '<div class="pl'+(JR_SEL===p.key?' sel':'')+'" onclick="jrSelect(\''+esc(p.key)+'\')"><span class="pl-av">'+avInner(p.name,fichePhoto(p.name))+'</span><div style="min-width:0"><div class="pl-nm">'+esc(p.name)+'</div><div class="pl-meta">'+meta+'</div></div><span class="role">'+esc(p.role||'')+'</span></div>';
   }).join('');
 }
 function jrCharger(key){
   if(key.indexOf('fa:')===0){
     var f=(BASE.freeAgents||[]).find(function(x){ return 'fa:'+x.id===key; }); if(!f) return null;
-    return { kind:'free', key:key, id:f.id, name:f.name||'', role:f.role||'Mid', team:null, accounts:JSON.parse(JSON.stringify(f.accounts||[])), realName:f.realName||'', nationality:f.nationality||'', age:f.age||'', languages:f.languages||'', status:f.status||'Agent libre', notes:f.notes||'', lolpros:f.lolpros||'', leaguepedia:f.leaguepedia||'', comp:f.comp||null, soloq:f.soloq||null };
+    return { kind:'free', key:key, id:f.id, name:f.name||'', role:f.role||'Mid', team:null, accounts:JSON.parse(JSON.stringify(f.accounts||[])), realName:f.realName||'', nationality:f.nationality||'', age:f.age||'', languages:f.languages||'', status:f.status||'Agent libre', notes:f.notes||'', lolpros:f.lolpros||'', leaguepedia:f.leaguepedia||'', comp:f.comp||null, soloq:f.soloq||null, photo:f.photo||'' };
   }
   var entry=null, team=null;
   (BASE.teams||[]).forEach(function(t){ (t.players||[]).forEach(function(p){ if(jrKey(p.name)===key){ entry=p; team=t; } }); });
   if(!entry) return null;
   var fi=(BASE.fiches&&BASE.fiches[key])||{};
-  return { kind:'team', key:key, name:entry.name, role:entry.role||'', team:team?team.name:'', teamId:team?team.id:'', accounts:JSON.parse(JSON.stringify(entry.accounts||[])), realName:fi.realName||'', nationality:fi.nationality||'', age:fi.age||'', languages:fi.languages||'', status:fi.status||'Sous contrat', notes:fi.notes||'', lolpros:fi.lolpros||'', leaguepedia:fi.leaguepedia||'', comp:fi.comp||null, soloq:fi.soloq||null };
+  return { kind:'team', key:key, name:entry.name, role:entry.role||'', team:team?team.name:'', teamId:team?team.id:'', accounts:JSON.parse(JSON.stringify(entry.accounts||[])), realName:fi.realName||'', nationality:fi.nationality||'', age:fi.age||'', languages:fi.languages||'', status:fi.status||'Sous contrat', notes:fi.notes||'', lolpros:fi.lolpros||'', leaguepedia:fi.leaguepedia||'', comp:fi.comp||null, soloq:fi.soloq||null, photo:fi.photo||'' };
 }
 function jrSelect(key){ JR_EDIT=jrCharger(key); JR_SEL=key; jrRender(); jrRenderFiche(); }
 function jrRenderFiche(){
@@ -763,7 +767,7 @@ function jrRenderFiche(){
     ? '<span class="teamlink" onclick="jrVersEquipe(\''+esc(f.teamId)+'\')"><span class="lg">'+esc(((f.team||'?')[0]||'?').toUpperCase())+'</span>'+esc(f.team)+' →</span>'
     : '<span class="tag-free" style="padding:4px 10px">Agent libre</span>';
   el.innerHTML=''
-    +'<div class="fiche-head"><span class="fiche-av">'+esc(((f.name||'?')[0]||'?').toUpperCase())+'</span><div style="flex:1;min-width:0">'
+    +'<div class="fiche-head"><span class="fiche-av">'+avInner(f.name,f.photo||fichePhoto(f.name))+'</span><div style="flex:1;min-width:0">'
     +(ro ? '<div class="fiche-nm">'+esc(f.name)+'</div>' : '<input class="fiche-nm" style="width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;height:42px;padding:0 10px;color:var(--fg)" placeholder="Pseudo" value="'+esc(f.name)+'" oninput="JR_EDIT.name=this.value">')
     +'<div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="font-family:monospace;font-size:11px;font-weight:700;color:var(--em);background:var(--em-dim);border-radius:6px;padding:4px 9px">'+esc(f.role||'—')+'</span>'+teamBadge+'</div>'
     +'</div>'+(f.kind==='free'?'<button class="btn-sm btn-danger" onclick="jrSupprimer()">Supprimer</button>':'')+'</div>'
@@ -797,12 +801,12 @@ function plOuvrir(ctx){
   if(ctx.mode==='team'){
     var p=(FICHE.players&&FICHE.players[ctx.idx])||{ name:'', role:'', accounts:[] };
     var fi=(FICHE._fiches&&FICHE._fiches[slug(p.name||'')])||((BASE.fiches&&BASE.fiches[slug(p.name||'')])||{});
-    pl={ ctx:ctx, name:p.name||'', role:p.role||'', accounts:JSON.parse(JSON.stringify(p.accounts||[])), realName:fi.realName||'', nationality:fi.nationality||'', age:fi.age||'', languages:fi.languages||'', status:fi.status||'Sous contrat', notes:fi.notes||'', lolpros:fi.lolpros||'', leaguepedia:fi.leaguepedia||'', comp:fi.comp||null, soloq:fi.soloq||null, roleFixe:true };
+    pl={ ctx:ctx, name:p.name||'', role:p.role||'', accounts:JSON.parse(JSON.stringify(p.accounts||[])), realName:fi.realName||'', nationality:fi.nationality||'', age:fi.age||'', languages:fi.languages||'', status:fi.status||'Sous contrat', notes:fi.notes||'', lolpros:fi.lolpros||'', leaguepedia:fi.leaguepedia||'', comp:fi.comp||null, soloq:fi.soloq||null, photo:fi.photo||'', roleFixe:true };
   } else if(ctx.mode==='free-edit'){
     var f=(BASE.freeAgents||[]).find(function(x){ return x.id===ctx.id; })||{};
-    pl={ ctx:ctx, name:f.name||'', role:f.role||'Mid', accounts:JSON.parse(JSON.stringify(f.accounts||[])), realName:f.realName||'', nationality:f.nationality||'', age:f.age||'', languages:f.languages||'', status:f.status||'Agent libre', notes:f.notes||'', lolpros:f.lolpros||'', leaguepedia:f.leaguepedia||'', comp:f.comp||null, soloq:f.soloq||null, roleFixe:false };
+    pl={ ctx:ctx, name:f.name||'', role:f.role||'Mid', accounts:JSON.parse(JSON.stringify(f.accounts||[])), realName:f.realName||'', nationality:f.nationality||'', age:f.age||'', languages:f.languages||'', status:f.status||'Agent libre', notes:f.notes||'', lolpros:f.lolpros||'', leaguepedia:f.leaguepedia||'', comp:f.comp||null, soloq:f.soloq||null, photo:f.photo||'', roleFixe:false };
   } else {
-    pl={ ctx:{mode:'free'}, name:'', role:'Mid', accounts:[], realName:'', nationality:'', age:'', languages:'', status:'Agent libre', notes:'', lolpros:'', leaguepedia:'', comp:null, soloq:null, roleFixe:false };
+    pl={ ctx:{mode:'free'}, name:'', role:'Mid', accounts:[], realName:'', nationality:'', age:'', languages:'', status:'Agent libre', notes:'', lolpros:'', leaguepedia:'', comp:null, soloq:null, photo:'', roleFixe:false };
   }
   PLM=pl; plRender();
 }
@@ -839,12 +843,12 @@ function plSave(){
   var accounts=(f.accounts||[]).filter(function(a){ return a&&a.riotId&&a.riotId.trim(); }).map(function(a){ return { riotId:a.riotId.trim(), server:(a.server||'').trim().toUpperCase() }; });
   if(f.ctx.mode==='team'){
     FICHE.players[f.ctx.idx]={ name:f.name.trim(), role:f.role, accounts:accounts };
-    FICHE._fiches=FICHE._fiches||{}; FICHE._fiches[slug(f.name.trim())]={ realName:f.realName, nationality:f.nationality, age:f.age, languages:f.languages, status:f.status, notes:f.notes, lolpros:f.lolpros, leaguepedia:f.leaguepedia, comp:f.comp, soloq:f.soloq };
+    FICHE._fiches=FICHE._fiches||{}; FICHE._fiches[slug(f.name.trim())]={ realName:f.realName, nationality:f.nationality, age:f.age, languages:f.languages, status:f.status, notes:f.notes, lolpros:f.lolpros, leaguepedia:f.leaguepedia, comp:f.comp, soloq:f.soloq, photo:f.photo };
     plFermer(); renderFiche();
   } else {
     BASE.freeAgents=BASE.freeAgents||[];
     var id=(f.ctx.mode==='free-edit')?f.ctx.id:(Date.now().toString(36)+Math.random().toString(36).slice(2,6));
-    var rec={ id:id, name:f.name.trim(), role:f.role, accounts:accounts, realName:f.realName, nationality:f.nationality, age:f.age, languages:f.languages, status:f.status||'Agent libre', notes:f.notes, lolpros:f.lolpros, leaguepedia:f.leaguepedia, comp:f.comp, soloq:f.soloq };
+    var rec={ id:id, name:f.name.trim(), role:f.role, accounts:accounts, realName:f.realName, nationality:f.nationality, age:f.age, languages:f.languages, status:f.status||'Agent libre', notes:f.notes, lolpros:f.lolpros, leaguepedia:f.leaguepedia, comp:f.comp, soloq:f.soloq, photo:f.photo };
     var i=BASE.freeAgents.findIndex(function(x){ return x.id===id; });
     if(i>=0) BASE.freeAgents[i]=rec; else BASE.freeAgents.push(rec);
     plFermer(); jrSauver();
@@ -856,14 +860,14 @@ function jrEnregistrer(){
   var accounts=(f.accounts||[]).filter(function(a){ return a&&a.riotId&&a.riotId.trim(); }).map(function(a){ return { riotId:a.riotId.trim(), server:(a.server||'').trim().toUpperCase() }; });
   if(f.kind==='free'){
     BASE.freeAgents=BASE.freeAgents||[];
-    var rec={ id:f.id, name:f.name.trim(), role:f.role, accounts:accounts, realName:f.realName, nationality:f.nationality, age:f.age, languages:f.languages, status:f.status, notes:f.notes, lolpros:f.lolpros, leaguepedia:f.leaguepedia, comp:f.comp, soloq:f.soloq };
+    var rec={ id:f.id, name:f.name.trim(), role:f.role, accounts:accounts, realName:f.realName, nationality:f.nationality, age:f.age, languages:f.languages, status:f.status, notes:f.notes, lolpros:f.lolpros, leaguepedia:f.leaguepedia, comp:f.comp, soloq:f.soloq, photo:f.photo };
     var i=BASE.freeAgents.findIndex(function(x){ return x.id===f.id; });
     if(i>=0) BASE.freeAgents[i]=rec; else BASE.freeAgents.push(rec);
     JR_SEL='fa:'+f.id;
   } else {
     (BASE.teams||[]).forEach(function(t){ (t.players||[]).forEach(function(p){ if(jrKey(p.name)===f.key){ p.accounts=accounts; } }); });
     BASE.fiches=BASE.fiches||{};
-    BASE.fiches[f.key]={ realName:f.realName, nationality:f.nationality, age:f.age, languages:f.languages, status:f.status, notes:f.notes, lolpros:f.lolpros, leaguepedia:f.leaguepedia, comp:f.comp, soloq:f.soloq };
+    BASE.fiches[f.key]={ realName:f.realName, nationality:f.nationality, age:f.age, languages:f.languages, status:f.status, notes:f.notes, lolpros:f.lolpros, leaguepedia:f.leaguepedia, comp:f.comp, soloq:f.soloq, photo:f.photo };
   }
   jrSauver();
 }
