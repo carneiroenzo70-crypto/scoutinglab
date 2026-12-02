@@ -134,6 +134,7 @@
   .pl:hover{ background:var(--surf2); } .pl.sel{ background:var(--em-dim); border-color:rgba(45,212,167,.35); }
   .pl-av{ width:30px; height:30px; border-radius:8px; background:#1C4A43; color:var(--em); display:grid; place-items:center; font-weight:800; font-size:12px; flex:none; overflow:hidden; }
   .pl-av img, .fiche-av img{ width:100%; height:100%; object-fit:cover; display:block; }
+  .av-mono{ width:100%; height:100%; display:grid; place-items:center; color:#E7FBF1; font-weight:inherit; font-size:inherit; letter-spacing:.5px; }
   .pl-nm{ font-weight:700; font-size:13.5px; } .pl-meta{ font-size:11px; color:var(--fg3); }
   .pl .role{ font-family:monospace; font-size:10px; font-weight:700; color:var(--em); background:var(--em-dim); border-radius:5px; padding:2px 7px; margin-left:auto; flex:none; }
   .tag-free{ font-size:10px; color:var(--amber); border:1px solid rgba(245,166,35,.4); border-radius:999px; padding:1px 7px; }
@@ -697,7 +698,9 @@ function jrOpgg(a){ if(!a||!a.riotId) return ''; var parts=String(a.riotId).spli
 function jrLeaguepedia(name){ return 'https://lol.fandom.com/wiki/'+encodeURIComponent(String(name||'').replace(/ /g,'_')); }
 // Photo du joueur (depuis sa fiche globale, clé = slug du pseudo) + rendu d'avatar.
 function fichePhoto(name){ try{ var fi=(BASE.fiches||{})['p:'+slug(name)]||(BASE.fiches||{})[slug(name)]; return (fi&&fi.photo)||''; }catch(e){ return ''; } }
-function avInner(name,photo){ return photo?'<img src="'+esc(photo)+'" alt="" loading="lazy">':esc((String(name||'?')[0]||'?').toUpperCase()); }
+var AV_TINTS=[['#16463E','#1C5E4F'],['#14504A','#0F6E63'],['#1A4038','#246B4E'],['#103B46','#155E6B'],['#223D2E','#2E5A3C'],['#184A44','#207A5E'],['#0F3D3A','#197066'],['#1E4536','#2C6B47']];
+function avTint(name){ var s=String(name||'?'),h=0; for(var i=0;i<s.length;i++) h=(h*31+s.charCodeAt(i))>>>0; return AV_TINTS[h%AV_TINTS.length]; }
+function avInner(name,photo){ if(photo) return '<img src="'+esc(photo)+'" alt="" loading="lazy">'; var t=avTint(name); return '<b class="av-mono" style="background:linear-gradient(135deg,'+t[0]+','+t[1]+')">'+esc((String(name||'?')[0]||'?').toUpperCase())+'</b>'; }
 function jrKpi(label,val){ return '<div style="flex:1;min-width:62px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 10px;text-align:center"><div style="font-size:18px;font-weight:800">'+esc(val)+'</div><div style="font-size:10px;color:var(--fg3);text-transform:uppercase;letter-spacing:.04em;margin-top:2px">'+esc(label)+'</div></div>'; }
 function jrCompHtml(c){
   if(!c) return '<div class="jr-sect"><h3>Fiche compétitive</h3><div class="stats-soon">Aucun historique compétitif récent trouvé.</div></div>';
