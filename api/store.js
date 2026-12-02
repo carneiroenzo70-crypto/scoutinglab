@@ -37,6 +37,29 @@ const CLE_EQUIPES = 'vs_equipes';
 const CLE_EQUIPES_V = 'vs_equipes:v';
 const LECTURE_GLOBALE = ['equipes'];
 
+// Socle de référence (LFL, LEC…) livré avec le produit : les équipes/joueurs sont
+// présents d'office, sans import. Les écritures admin le SURCHARGENT par id d'équipe
+// (une équipe stockée remplace son homonyme du socle) ; les fiches stockées écrasent
+// celles du socle. Supprimer une équipe du socle ne « tient » pas (elle revient à la
+// lecture) — c'est voulu pour des données de référence maintenues.
+let EQUIPES_SEED = { teams: [], fiches: {}, freeAgents: [] };
+try { EQUIPES_SEED = require('./_equipes-seed'); } catch (_) {}
+function fusionnerSeed(stored) {
+  const base = EQUIPES_SEED && EQUIPES_SEED.teams ? EQUIPES_SEED : { teams: [], fiches: {}, freeAgents: [] };
+  const s = stored && typeof stored === 'object' ? stored : null;
+  const teams = (base.teams || []).slice();
+  const idx = {};
+  teams.forEach((t, i) => { if (t && t.id) idx[t.id] = i; });
+  ((s && s.teams) || []).forEach(t => {
+    if (!t) return;
+    if (t.id && idx[t.id] != null) teams[idx[t.id]] = t;
+    else { if (t.id) idx[t.id] = teams.length; teams.push(t); }
+  });
+  const fiches = Object.assign({}, base.fiches || {}, (s && s.fiches) || {});
+  const freeAgents = (s && s.freeAgents) || base.freeAgents || [];
+  return { teams, fiches, freeAgents };
+}
+
 /* Comparer-et-écrire ATOMIQUE. Sans atomicité, deux PUT simultanés peuvent tous deux
    lire la version 4, tous deux la juger bonne, et tous deux écrire : on aurait déplacé
    la course d'un cran sans la supprimer. Le script s'exécute d'un bloc côté Redis.
@@ -124,7 +147,7 @@ module.exports = async function handler(req, res) {
     const r = await upstash(['MGET', CLE_EQUIPES, CLE_EQUIPES_V]);
     const arr = (r && r.result) || [];
     let data = null; try { data = arr[0] != null ? JSON.parse(arr[0]) : null; } catch (_) {}
-    return res.status(200).json({ equipes: data, __versions: { equipes: arr[1] != null ? String(arr[1]) : '0' } });
+    return res.status(200).json({ equipes: fusionnerSeed(data), __versions: { equipes: arr[1] != null ? String(arr[1]) : '0' } });
   }
 
   const payload = verifyToken(getBearer(req));
@@ -150,6 +173,8 @@ module.exports = async function handler(req, res) {
         const versions = {};
         domains.forEach((d, i) => {
           try { out[d] = arr[i] != null ? JSON.parse(arr[i]) : null; } catch (_) { out[d] = null; }
+          // Domaine global « equipes » : on fusionne le socle de référence (toujours présent).
+          if (LECTURE_GLOBALE.includes(d)) out[d] = fusionnerSeed(out[d]);
           const v = arr[domains.length + i];
           versions[d] = v != null ? String(v) : '0';
         });

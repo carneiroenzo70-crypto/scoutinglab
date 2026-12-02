@@ -320,14 +320,28 @@ test('equipes : l\'admin écrit la clé GLOBALE vs_equipes, jamais par structure
     'aucune clé par structure ne doit être écrite pour equipes');
 });
 
-test('equipes : un client (token) lit la base globale en lecture seule', async () => {
+test('equipes : un client (token) lit la base globale en lecture seule (socle fusionné)', async () => {
   const store = {}; mockUpstashComplet(store);
   await handler({ method: 'PUT', headers: { 'x-admin-secret': 'admin-test' }, body: { domain: 'equipes', data: EQ_SAMPLE } }, mockRes());
   const token = signToken({ u: 'client1', org: 'client1' }, 3600);
   const res = mockRes();
   await handler({ method: 'GET', headers: { authorization: 'Bearer ' + token }, query: { domains: 'equipes' } }, res);
   assert.equal(res._status, 200);
-  assert.deepEqual(res._json.equipes, EQ_SAMPLE, 'le client doit lire la base globale');
+  // La donnée stockée par l'admin est présente…
+  const kc = (res._json.equipes.teams || []).find(t => t.id === 'kc-blue');
+  assert.deepEqual(kc, EQ_SAMPLE.teams[0], 'le client doit lire la base globale administrée');
+  // …fusionnée au socle de référence livré avec le produit (plusieurs équipes).
+  assert.ok(res._json.equipes.teams.length >= 1, 'teams renvoyé');
+});
+
+test('equipes : le socle de référence est présent même sans écriture admin', async () => {
+  const store = {}; mockUpstashComplet(store);
+  const token = signToken({ u: 'client1', org: 'client1' }, 3600);
+  const res = mockRes();
+  await handler({ method: 'GET', headers: { authorization: 'Bearer ' + token }, query: { domains: 'equipes' } }, res);
+  assert.equal(res._status, 200);
+  assert.ok(res._json.equipes && Array.isArray(res._json.equipes.teams),
+    'equipes doit toujours renvoyer un objet avec teams (jamais null), grâce au socle');
 });
 
 test('equipes : un client NE PEUT PAS écrire (403)', async () => {
