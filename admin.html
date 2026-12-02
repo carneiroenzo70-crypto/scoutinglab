@@ -90,6 +90,18 @@
   .eq-m-lig{ display:block; width:100%; text-align:left; background:none; border:0; color:var(--fg2); font-size:13.5px; font-weight:600; padding:5px 8px; border-radius:7px; cursor:pointer; }
   .eq-m-lig:hover{ background:var(--bg); color:var(--fg); }
   .eq-role{ font-family:monospace; font-size:11px; font-weight:700; color:var(--em); background:var(--em-dim); border-radius:6px; padding:4px 9px; white-space:nowrap; }
+  /* Roster de l'éditeur d'équipe : lignes alignées rôle · joueur · actions */
+  .eq-rr-head{ display:flex; align-items:center; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--fg3); font-weight:700; padding:0 12px 8px; }
+  .eq-rr{ display:flex; align-items:center; gap:12px; padding:10px 12px; border:1px solid var(--line); border-radius:11px; background:var(--bg); margin-bottom:8px; }
+  .eq-rr:hover{ border-color:rgba(45,212,167,.35); }
+  .eq-rolewrap{ width:52px; flex:none; display:flex; }
+  .eq-rr-id{ flex:1; min-width:0; }
+  .eq-rr-name{ font-weight:700; font-size:14px; display:flex; align-items:center; gap:8px; }
+  .eq-rr-count{ font-size:10px; font-weight:700; color:var(--em); background:var(--em-dim); border-radius:999px; padding:1px 7px; }
+  .eq-rr-acc{ font-size:11.5px; color:var(--fg3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px; }
+  .eq-rr-empty{ color:var(--fg3); font-size:13px; font-style:italic; }
+  .eq-rr-act{ display:flex; gap:7px; flex:none; }
+  @media(max-width:620px){ .eq-rr{ flex-wrap:wrap; } .eq-rr-id{ order:3; flex-basis:100%; } .eq-rr-act{ margin-left:auto; } }
   .eq-pays-frame{ height:42px; display:flex; align-items:center; gap:10px; padding:0 13px; background:var(--bg); border:1px solid var(--line); border-radius:9px; font-size:14px; font-weight:600; }
   .eq-flag{ width:24px; height:18px; border-radius:3px; object-fit:cover; box-shadow:0 0 0 1px rgba(255,255,255,.08); }
   .pl-ov{ display:none; position:fixed; inset:0; z-index:200; background:rgba(3,14,12,.6); align-items:flex-start; justify-content:center; padding:40px 16px; overflow:auto; }
@@ -497,17 +509,22 @@ function renderFiche(){
   el.classList.remove('hidden');
   var logo = f.logoUrl ? '<img src="'+esc(f.logoUrl)+'" alt="">' : esc((f.name[0]||'?').toUpperCase());
   var rows=f.players.map(function(p,pi){
-    var cell;
+    var role='<span class="eq-rolewrap"><span class="eq-role">'+p.role+'</span></span>';
     if(p.name && p.name.trim()){
-      var cs=(p.accounts&&p.accounts.length)?p.accounts.map(function(a){return a.riotId;}).filter(Boolean).join(' · '):'aucun compte';
-      cell='<span style="font-weight:700">'+esc(p.name)+'</span><span class="muted" style="margin-left:8px;font-size:11.5px">'+esc(cs)+'</span>'
-        +'<button class="btn-sm" style="margin-left:10px" onclick="plOuvrir({mode:\'team\',idx:'+pi+'})">Modifier</button>'
-        +'<button class="btn-sm btn-danger" style="margin-left:6px" onclick="eqSupprimerJoueur('+pi+')">Supprimer</button>';
-    } else {
-      cell='<button class="eq-add" onclick="plOuvrir({mode:\'team\',idx:'+pi+'})">+ Ajouter un joueur</button>'
-        +'<button class="eq-add" style="margin-left:6px" onclick="eqImportOuvrir('+pi+')">Depuis la base</button>';
+      var accs=(p.accounts&&p.accounts.length)?p.accounts.map(function(a){return a.riotId;}).filter(Boolean):[];
+      var av='<span class="pl-av">'+esc((p.name.trim()[0]||'?').toUpperCase())+'</span>';
+      var accLine=accs.length?esc(accs.join('   ·   ')):'Aucun compte';
+      var id='<div class="eq-rr-id"><div class="eq-rr-name">'+esc(p.name)+(accs.length?'<span class="eq-rr-count">'+accs.length+' cpt</span>':'')+'</div>'
+        +'<div class="eq-rr-acc" title="'+esc(accs.join(' · '))+'">'+accLine+'</div></div>';
+      var act='<div class="eq-rr-act"><button class="btn-sm btn-ghost" onclick="plOuvrir({mode:\'team\',idx:'+pi+'})">Modifier</button>'
+        +'<button class="btn-sm btn-danger" onclick="eqSupprimerJoueur('+pi+')">Supprimer</button></div>';
+      return '<div class="eq-rr">'+role+av+id+act+'</div>';
     }
-    return '<tr><td style="width:62px;vertical-align:middle"><span class="eq-role">'+p.role+'</span></td><td style="vertical-align:middle">'+cell+'</td></tr>';
+    var avE='<span class="pl-av" style="background:transparent;border:1px dashed var(--line);color:var(--fg3)">+</span>';
+    var idE='<div class="eq-rr-id"><div class="eq-rr-empty">Poste vacant</div></div>';
+    var actE='<div class="eq-rr-act"><button class="eq-add" onclick="plOuvrir({mode:\'team\',idx:'+pi+'})">+ Ajouter</button>'
+      +'<button class="eq-add" onclick="eqImportOuvrir('+pi+')">Depuis la base</button></div>';
+    return '<div class="eq-rr">'+role+avE+idE+actE+'</div>';
   }).join('');
   el.innerHTML=''
     +'<div style="display:flex;align-items:center;gap:12px;margin-bottom:14px"><span class="eq-chip" style="width:44px;height:44px;font-size:20px">'+logo+'</span>'
@@ -515,7 +532,7 @@ function renderFiche(){
     +'<div class="row" style="grid-template-columns:1fr 1fr;margin-bottom:14px">'
     +'<div><label>Ligue</label><select onchange="FICHE.league=this.value;FICHE.competition=this.value;renderFiche()">'+ligueOptions(f.league||f.competition||'')+'</select></div>'
     +'<div><label>Pays</label><div class="eq-pays-frame">'+paysFrame(f.league||f.competition||'')+'</div></div></div>'
-    +'<div style="overflow-x:auto"><table><thead><tr><th>Rôle</th><th>Joueur</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
+    +'<div class="eq-rr-head"><span style="width:52px">Rôle</span><span>Joueur &amp; comptes Solo Q</span></div>'+rows
     +'<div style="margin-top:14px;display:flex;gap:10px;justify-content:flex-end"><button class="btn-ghost" onclick="annulerFiche()">Annuler</button><button class="btn-cta" onclick="enregistrerEquipe()">Enregistrer l\'équipe</button></div>';
 }
 function majJoueur(pi,v){ FICHE.players[pi].name=v; }
