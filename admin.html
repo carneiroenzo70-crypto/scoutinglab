@@ -501,9 +501,11 @@ function renderFiche(){
     if(p.name && p.name.trim()){
       var cs=(p.accounts&&p.accounts.length)?p.accounts.map(function(a){return a.riotId;}).filter(Boolean).join(' · '):'aucun compte';
       cell='<span style="font-weight:700">'+esc(p.name)+'</span><span class="muted" style="margin-left:8px;font-size:11.5px">'+esc(cs)+'</span>'
-        +'<button class="btn-sm" style="margin-left:10px" onclick="plOuvrir({mode:\'team\',idx:'+pi+'})">Modifier</button>';
+        +'<button class="btn-sm" style="margin-left:10px" onclick="plOuvrir({mode:\'team\',idx:'+pi+'})">Modifier</button>'
+        +'<button class="btn-sm btn-danger" style="margin-left:6px" onclick="eqSupprimerJoueur('+pi+')">Supprimer</button>';
     } else {
-      cell='<button class="eq-add" onclick="plOuvrir({mode:\'team\',idx:'+pi+'})">+ Ajouter un joueur</button>';
+      cell='<button class="eq-add" onclick="plOuvrir({mode:\'team\',idx:'+pi+'})">+ Ajouter un joueur</button>'
+        +'<button class="eq-add" style="margin-left:6px" onclick="eqImportOuvrir('+pi+')">Depuis la base</button>';
     }
     return '<tr><td style="width:62px;vertical-align:middle"><span class="eq-role">'+p.role+'</span></td><td style="vertical-align:middle">'+cell+'</td></tr>';
   }).join('');
@@ -520,6 +522,52 @@ function majJoueur(pi,v){ FICHE.players[pi].name=v; }
 function majCompte(pi,ai,champ,v){ if(!FICHE.players[pi].accounts[ai]) FICHE.players[pi].accounts[ai]={riotId:'',server:''}; FICHE.players[pi].accounts[ai][champ]=v; }
 function ajouterCompte(pi){ FICHE.players[pi].accounts.push({riotId:'',server:''}); renderFiche(); }
 function annulerFiche(){ FICHE=null; document.getElementById('eq-fiche').classList.add('hidden'); document.getElementById('eq-q').value=''; }
+
+// Retire le joueur d'un poste (le poste reste, vide) — le joueur reste dans la base
+// de joueurs (sa fiche globale n'est pas supprimée), il est juste détaché de l'équipe.
+function eqSupprimerJoueur(pi){
+  if(!FICHE||!FICHE.players[pi]) return;
+  FICHE.players[pi]={ name:'', role:FICHE.players[pi].role, accounts:[] };
+  renderFiche();
+}
+// Importer un joueur existant de la Base de joueurs dans un poste de l'équipe.
+var EQIMP=null;
+function eqImportOuvrir(pi){ EQIMP={ pi:pi, role:(FICHE.players[pi]||{}).role||'', q:'' }; eqImportRender(); }
+function eqImportFermer(){ EQIMP=null; var ov=document.getElementById('eq-imp-ov'); if(ov){ ov.classList.remove('open'); ov.innerHTML=''; } }
+function eqImportRender(){
+  var ov=document.getElementById('eq-imp-ov');
+  if(!ov){ ov=document.createElement('div'); ov.id='eq-imp-ov'; ov.className='pl-ov'; document.body.appendChild(ov); ov.addEventListener('click',function(e){ if(e.target===ov) eqImportFermer(); }); }
+  if(!EQIMP){ ov.innerHTML=''; ov.classList.remove('open'); return; }
+  ov.innerHTML='<div class="pl-modal"><div class="pl-modal-h">Importer un joueur depuis la base'+(EQIMP.role?(' · poste '+esc(EQIMP.role)):'')+'</div>'
+    +'<div class="jr-f"><input id="eq-imp-q" placeholder="Rechercher un joueur…" oninput="EQIMP.q=this.value;eqImportListe()"></div>'
+    +'<div id="eq-imp-list" style="margin-top:10px;max-height:52vh;overflow:auto"></div>'
+    +'<div class="pl-modal-a"><button class="btn-ghost btn-sm" onclick="eqImportFermer()">Fermer</button></div></div>';
+  ov.classList.add('open'); eqImportListe();
+  var inp=document.getElementById('eq-imp-q'); if(inp) inp.focus();
+}
+function eqImportListe(){
+  var box=document.getElementById('eq-imp-list'); if(!box||!EQIMP) return;
+  var q=(EQIMP.q||'').toLowerCase();
+  var list=(typeof jrListe==='function'?jrListe():[]).filter(function(p){ return p.name && (!q||p.name.toLowerCase().indexOf(q)>=0); });
+  // joueurs du même poste d'abord, puis ordre alphabétique
+  list.sort(function(a,b){ var ra=(a.role===EQIMP.role?0:1),rb=(b.role===EQIMP.role?0:1); if(ra!==rb) return ra-rb; return (a.name||'').localeCompare(b.name||''); });
+  if(!list.length){ box.innerHTML='<div class="muted" style="padding:12px">Aucun joueur dans la base.</div>'; return; }
+  box.innerHTML=list.slice(0,80).map(function(p){
+    var meta=p.free?'<span class="tag-free">Agent libre</span>':esc(p.team||'—');
+    return '<div class="pl" onclick="eqImportChoisir(\''+escA(p.key)+'\')"><span class="pl-av">'+esc(((p.name||'?')[0]||'?').toUpperCase())+'</span><div style="min-width:0"><div class="pl-nm">'+esc(p.name)+'</div><div class="pl-meta">'+meta+'</div></div><span class="role">'+esc(p.role||'')+'</span></div>';
+  }).join('');
+}
+function eqImportChoisir(key){
+  if(!EQIMP||!FICHE) return;
+  var item=(typeof jrListe==='function'?jrListe():[]).find(function(p){ return p.key===key; });
+  if(!item){ eqImportFermer(); return; }
+  var pi=EQIMP.pi;
+  var role=(FICHE.players[pi]&&FICHE.players[pi].role)||item.role||'';
+  // On rattache le joueur au poste. Sa fiche globale (vrai nom, comp, SoloQ…) existe
+  // déjà dans BASE.fiches (clé = slug du pseudo) et reste liée par le nom.
+  FICHE.players[pi]={ name:item.name, role:role, accounts:JSON.parse(JSON.stringify(item.accounts||[])) };
+  eqImportFermer(); renderFiche();
+}
 
 function enregistrerEquipe(){
   var f=FICHE; if(!f) return;
