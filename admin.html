@@ -149,6 +149,34 @@
   .jr-f input, .jr-f select{ width:100%; height:38px; }
   .opgg{ font-size:11.5px; font-weight:700; color:var(--em); text-decoration:none; border:1px solid rgba(45,212,167,.4); border-radius:7px; padding:5px 10px; white-space:nowrap; }
   .stats-soon{ background:var(--bg); border:1px dashed var(--line); border-radius:10px; padding:16px; text-align:center; color:var(--fg3); font-size:12.5px; }
+  /* Grosses sections statistiques (fiche joueur) */
+  .stat-block{ margin-top:16px; border:1px solid var(--line); border-radius:14px; background:linear-gradient(180deg,var(--surf),var(--bg)); overflow:hidden; }
+  .stat-block.comp{ border-color:rgba(45,212,167,.35); }
+  .stat-block.soloq{ border-color:rgba(245,166,35,.32); }
+  .stat-head{ display:flex; align-items:center; gap:12px; padding:13px 16px; border-bottom:1px solid var(--line); }
+  .stat-block.comp .stat-head{ background:var(--em-dim); }
+  .stat-block.soloq .stat-head{ background:rgba(245,166,35,.10); }
+  .stat-ic{ width:38px; height:38px; border-radius:10px; display:grid; place-items:center; flex:none; }
+  .stat-ic svg{ width:20px; height:20px; }
+  .stat-block.comp .stat-ic{ background:var(--em-dim); color:var(--em); }
+  .stat-block.soloq .stat-ic{ background:rgba(245,166,35,.16); color:var(--amber); }
+  .stat-ttl{ font-size:15px; font-weight:800; letter-spacing:.01em; }
+  .stat-sub{ font-size:11px; color:var(--fg3); margin-top:2px; }
+  .stat-meta{ margin-left:auto; text-align:right; font-size:11px; color:var(--fg3); line-height:1.5; white-space:nowrap; }
+  .stat-body{ padding:16px; }
+  .kpis{ display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+  .kpi{ background:var(--bg); border:1px solid var(--line); border-radius:11px; padding:13px 8px; text-align:center; }
+  .kpi .v{ font-size:24px; font-weight:800; line-height:1; }
+  .kpi .l{ font-size:10px; color:var(--fg3); text-transform:uppercase; letter-spacing:.05em; margin-top:7px; }
+  .stat-block.comp .kpi .v{ color:var(--em); }
+  .stat-block.soloq .kpi .v{ color:var(--amber); }
+  .pool{ margin-top:16px; }
+  .pool-h{ font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--fg3); margin-bottom:4px; }
+  .pool-row{ display:grid; grid-template-columns:1.7fr .7fr .7fr 1fr; gap:8px; align-items:center; font-size:12.5px; padding:8px 2px; border-top:1px solid var(--line); }
+  .pool-row .c{ font-weight:700; } .pool-row .wr{ color:var(--em); font-weight:700; } .pool-row .g,.pool-row .k{ color:var(--fg3); }
+  .sq-acct{ display:flex; align-items:center; gap:10px; background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:9px 12px; margin-bottom:8px; }
+  .sq-acct .rid{ font-family:monospace; font-size:13px; font-weight:600; } .sq-acct .srv{ font-size:11px; color:var(--fg3); }
+  @media(max-width:640px){ .kpis{ grid-template-columns:repeat(2,1fr); } .pool-row{ grid-template-columns:1.4fr .6fr .6fr .9fr; font-size:12px; } .stat-meta{ display:none; } }
   .jr-acct{ display:flex; gap:7px; align-items:center; margin-bottom:7px; }
   .jr-acct input{ height:36px; }
   @media(max-width:760px){ .jr-cols{ grid-template-columns:1fr; } }
@@ -701,22 +729,29 @@ function fichePhoto(name){ try{ var fi=(BASE.fiches||{})['p:'+slug(name)]||(BASE
 var AV_TINTS=[['#16463E','#1C5E4F'],['#14504A','#0F6E63'],['#1A4038','#246B4E'],['#103B46','#155E6B'],['#223D2E','#2E5A3C'],['#184A44','#207A5E'],['#0F3D3A','#197066'],['#1E4536','#2C6B47']];
 function avTint(name){ var s=String(name||'?'),h=0; for(var i=0;i<s.length;i++) h=(h*31+s.charCodeAt(i))>>>0; return AV_TINTS[h%AV_TINTS.length]; }
 function avInner(name,photo){ if(photo) return '<img src="'+esc(photo)+'" alt="" loading="lazy">'; var t=avTint(name); return '<b class="av-mono" style="background:linear-gradient(135deg,'+t[0]+','+t[1]+')">'+esc((String(name||'?')[0]||'?').toUpperCase())+'</b>'; }
-function jrKpi(label,val){ return '<div style="flex:1;min-width:62px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 10px;text-align:center"><div style="font-size:18px;font-weight:800">'+esc(val)+'</div><div style="font-size:10px;color:var(--fg3);text-transform:uppercase;letter-spacing:.04em;margin-top:2px">'+esc(label)+'</div></div>'; }
+var IC_TROPHEE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>';
+var IC_LADDER='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><rect x="7" y="11" width="3" height="7" rx="1"/><rect x="12" y="7" width="3" height="11" rx="1"/><rect x="17" y="4" width="3" height="14" rx="1"/></svg>';
+function jrKpi(label,val){ return '<div class="kpi"><div class="v">'+esc(val)+'</div><div class="l">'+esc(label)+'</div></div>'; }
+function jrPosLabel(p){ if(!p) return '—'; var m=String(p).match(/^(\d+)[_\- ]*(top|jungle|jgl|mid|adc|bot|support|sup)?$/i); if(!m) return p; var role={top:'Top',jungle:'Jungle',jgl:'Jungle',mid:'Mid',adc:'ADC',bot:'ADC',support:'Support',sup:'Support'}[(m[2]||'').toLowerCase()]; return 'Top '+m[1]+(role?' · '+role:''); }
 function jrCompHtml(c){
-  if(!c) return '<div class="jr-sect"><h3>Fiche compétitive</h3><div class="stats-soon">Aucun historique compétitif récent trouvé.</div></div>';
-  var kpis='<div style="display:flex;gap:8px;flex-wrap:wrap">'+jrKpi('Games',c.games)+jrKpi('Winrate',(c.wr!=null?c.wr+'%':'—'))+jrKpi('KDA',(c.kda!=null?c.kda:'—'))+jrKpi('CS/min',(c.csmin!=null?c.csmin:'—'))+'</div>';
-  var pool=(c.champs||[]).map(function(ch){ return '<div style="display:flex;align-items:center;gap:10px;font-size:12.5px;padding:4px 0;border-top:1px solid var(--line)"><span style="font-weight:700;min-width:96px">'+esc(ch.champ)+'</span><span style="color:var(--fg3)">'+ch.games+' g</span><span style="color:var(--em);font-weight:700">'+ch.wr+'%</span><span style="color:var(--fg3)">KDA '+ch.kda+'</span></div>'; }).join('');
-  return '<div class="jr-sect"><h3>Fiche compétitive</h3>'
-    +'<div style="font-size:11px;color:var(--fg3);margin:-4px 0 9px">'+esc(c.period||'')+' · source '+esc(c.source||'')+(c.date?' · '+esc(c.date):'')+'</div>'+kpis
-    +(pool?'<div style="margin-top:12px"><div style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--fg3);margin-bottom:2px">Champion pool</div>'+pool+'</div>':'')+'</div>';
+  var head='<div class="stat-head"><span class="stat-ic">'+IC_TROPHEE+'</span><div><div class="stat-ttl">Statistiques compétitives</div><div class="stat-sub">Historique en compétition officielle</div></div>';
+  if(!c) return '<div class="stat-block comp">'+head+'</div><div class="stat-body"><div class="stats-soon">Aucun historique compétitif récent trouvé.</div></div></div>';
+  var meta='<div class="stat-meta">'+esc(c.period||'')+(c.source?'<br>source '+esc(c.source):'')+(c.date?'<br>'+esc(c.date):'')+'</div>';
+  var kpis='<div class="kpis">'+jrKpi('Games',c.games)+jrKpi('Winrate',(c.wr!=null?c.wr+'%':'—'))+jrKpi('KDA',(c.kda!=null?c.kda:'—'))+jrKpi('CS/min',(c.csmin!=null?c.csmin:'—'))+'</div>';
+  var pool=(c.champs||[]).map(function(ch){ return '<div class="pool-row"><span class="c">'+esc(ch.champ)+'</span><span class="g">'+ch.games+' g</span><span class="wr">'+ch.wr+'%</span><span class="k">KDA '+ch.kda+'</span></div>'; }).join('');
+  return '<div class="stat-block comp">'+head+meta+'</div><div class="stat-body">'+kpis
+    +(pool?'<div class="pool"><div class="pool-h">Champion pool</div>'+pool+'</div>':'')+'</div></div>';
 }
 function jrSoloqHtml(s){
-  if(!s||!(s.accounts&&s.accounts.length)) return '<div class="jr-sect"><h3>Fiche SoloQ</h3><div class="stats-soon">Comptes SoloQ non renseignés.</div></div>';
+  var head='<div class="stat-head"><span class="stat-ic">'+IC_LADDER+'</span><div><div class="stat-ttl">Statistiques SoloQ</div><div class="stat-sub">Comptes ranked & classement lolpros</div></div>';
+  if(!s||!(s.accounts&&s.accounts.length)) return '<div class="stat-block soloq">'+head+'</div><div class="stat-body"><div class="stats-soon">Comptes SoloQ non renseignés.</div></div></div>';
+  var kpis='';
+  if(s.position||s.lolprosScore){ kpis='<div class="kpis" style="grid-template-columns:repeat(2,1fr)">'+jrKpi('Classement lolpros',jrPosLabel(s.position))+jrKpi('Score lolpros',(s.lolprosScore||'—'))+'</div>'; }
   var accs=s.accounts.map(function(a){ var og=jrOpgg(a); var dp=a.dpmlol||'';
-    return '<div style="display:flex;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 11px;margin-bottom:7px"><span style="font-family:monospace;font-size:13px">'+esc(a.riotId)+'</span><span style="font-size:11px;color:var(--fg3)">'+esc(a.server||'')+'</span><span style="margin-left:auto;display:flex;gap:7px">'+(og?'<a class="opgg" href="'+esc(og)+'" target="_blank" rel="noopener">OP.GG ↗</a>':'')+(dp?'<a class="opgg" href="'+esc(dp)+'" target="_blank" rel="noopener">DPM ↗</a>':'')+'</span></div>'; }).join('');
-  var meta=[]; if(s.position) meta.push('Classement lolpros : '+esc(s.position)); if(s.lolprosScore) meta.push('Score lolpros : '+esc(s.lolprosScore));
-  return '<div class="jr-sect"><h3>Fiche SoloQ</h3>'+accs+(meta.length?'<div style="font-size:12px;color:var(--fg2);margin-top:4px">'+meta.join(' · ')+'</div>':'')
-    +'<div class="stats-soon" style="margin-top:9px">Stats SoloQ détaillées (pool, rang live) — <b>chargées via le scouting, à venir</b>.</div></div>';
+    return '<div class="sq-acct"><span class="rid">'+esc(a.riotId)+'</span><span class="srv">'+esc(a.server||'')+'</span><span style="margin-left:auto;display:flex;gap:7px">'+(og?'<a class="opgg" href="'+esc(og)+'" target="_blank" rel="noopener">OP.GG ↗</a>':'')+(dp?'<a class="opgg" href="'+esc(dp)+'" target="_blank" rel="noopener">DPM ↗</a>':'')+'</span></div>'; }).join('');
+  return '<div class="stat-block soloq">'+head+'</div><div class="stat-body">'+kpis
+    +'<div'+(kpis?' style="margin-top:14px"':'')+'><div class="pool-h">Comptes SoloQ</div>'+accs+'</div>'
+    +'<div class="stats-soon" style="margin-top:10px">Stats SoloQ détaillées (pool, rang live) — <b>chargées via le scouting, à venir</b>.</div></div></div>';
 }
 
 // Annuaire = joueurs des équipes (repris automatiquement) + agents libres.
