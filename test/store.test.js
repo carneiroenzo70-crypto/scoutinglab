@@ -344,6 +344,28 @@ test('equipes : le socle de référence est présent même sans écriture admin'
     'equipes doit toujours renvoyer un objet avec teams (jamais null), grâce au socle');
 });
 
+test('equipes : les données de référence du socle (photo/comp/soloq) gagnent sur un instantané stocké', async () => {
+  // Régression : un instantané admin (sauverBase) écrivait les fiches EN BLOC et masquait
+  // ensuite tout enrichissement du socle. Désormais la fusion est par champ.
+  const seed = require('../api/_equipes-seed');
+  const cle = Object.keys(seed.fiches).find(k => k.startsWith('p:') &&
+    seed.fiches[k].photo && seed.fiches[k].comp && seed.fiches[k].comp.games);
+  assert.ok(cle, 'le socle doit contenir au moins une fiche avec photo + comp (sinon test inutile)');
+
+  const store = {}; mockUpstashComplet(store);
+  // instantané stocké « périmé » : pas de photo, pas de comp, mais une note éditée par l'admin
+  const snap = { teams: [], freeAgents: [], fiches: { [cle]: { notes: 'note admin', photo: '', comp: null, soloq: null } } };
+  await handler({ method: 'PUT', headers: { 'x-admin-secret': 'admin-test' }, body: { domain: 'equipes', data: snap } }, mockRes());
+
+  const token = signToken({ u: 'c1', org: 'c1' }, 3600);
+  const res = mockRes();
+  await handler({ method: 'GET', headers: { authorization: 'Bearer ' + token }, query: { domains: 'equipes' } }, res);
+  const f = res._json.equipes.fiches[cle];
+  assert.ok(f.photo && f.photo === seed.fiches[cle].photo, 'la photo du socle doit réapparaître malgré l\'instantané vide');
+  assert.ok(f.comp && f.comp.games, 'les stats compétitives du socle doivent réapparaître');
+  assert.equal(f.notes, 'note admin', 'un champ éditable stocké par l\'admin doit être conservé');
+});
+
 test('equipes : un client NE PEUT PAS écrire (403)', async () => {
   const store = {}; mockUpstashComplet(store);
   const token = signToken({ u: 'client1', org: 'client1' }, 3600);

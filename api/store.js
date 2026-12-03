@@ -39,11 +39,34 @@ const LECTURE_GLOBALE = ['equipes'];
 
 // Socle de référence (LFL, LEC…) livré avec le produit : les équipes/joueurs sont
 // présents d'office, sans import. Les écritures admin le SURCHARGENT par id d'équipe
-// (une équipe stockée remplace son homonyme du socle) ; les fiches stockées écrasent
-// celles du socle. Supprimer une équipe du socle ne « tient » pas (elle revient à la
-// lecture) — c'est voulu pour des données de référence maintenues.
+// (une équipe stockée remplace son homonyme du socle). Supprimer une équipe du socle
+// ne « tient » pas (elle revient à la lecture) — c'est voulu pour des données de
+// référence maintenues.
+//
+// ⚠️ FICHES — fusion par champ (corrigé le 2026-12-03). Avant, les fiches stockées
+// écrasaient EN BLOC celles du socle (Object.assign). Problème : dès qu'un admin
+// sauvegardait la base (éditeur d'équipe/fiche), `sauverBase` écrivait un instantané
+// COMPLET des fiches dans Upstash ; cet instantané masquait ensuite DÉFINITIVEMENT
+// tout enrichissement ultérieur du socle (photos, stats compétitives/SoloQ) — les
+// fiches apparaissaient « vides » en prod alors que le socle était à jour.
+// Désormais : les champs ÉDITABLES par l'admin (realName, nationality, age, languages,
+// status, notes, lolpros, leaguepedia…) viennent du stocké quand il existe ; les données
+// de RÉFÉRENCE générées (photo, comp, soloq) viennent TOUJOURS du socle dès qu'il les
+// fournit. Une fiche propre au stocké (agent libre) est conservée telle quelle.
 let EQUIPES_SEED = { teams: [], fiches: {}, freeAgents: [] };
 try { EQUIPES_SEED = require('./_equipes-seed'); } catch (_) {}
+const CHAMPS_REF_SOCLE = ['photo', 'comp', 'soloq'];
+function fusionnerFiche(socle, stocke) {
+  if (!socle) return stocke;
+  if (!stocke) return socle;
+  const m = Object.assign({}, socle, stocke); // le stocké gagne pour les champs éditables
+  // … sauf les données de référence, que le socle possède et maintient :
+  CHAMPS_REF_SOCLE.forEach(k => {
+    const v = socle[k];
+    if (v !== undefined && v !== null && v !== '') m[k] = v;
+  });
+  return m;
+}
 function fusionnerSeed(stored) {
   const base = EQUIPES_SEED && EQUIPES_SEED.teams ? EQUIPES_SEED : { teams: [], fiches: {}, freeAgents: [] };
   const s = stored && typeof stored === 'object' ? stored : null;
@@ -55,7 +78,11 @@ function fusionnerSeed(stored) {
     if (t.id && idx[t.id] != null) teams[idx[t.id]] = t;
     else { if (t.id) idx[t.id] = teams.length; teams.push(t); }
   });
-  const fiches = Object.assign({}, base.fiches || {}, (s && s.fiches) || {});
+  const bf = base.fiches || {};
+  const sf = (s && s.fiches) || {};
+  const fiches = {};
+  const cles = {}; Object.keys(bf).forEach(k => cles[k] = 1); Object.keys(sf).forEach(k => cles[k] = 1);
+  Object.keys(cles).forEach(k => { fiches[k] = fusionnerFiche(bf[k], sf[k]); });
   const freeAgents = (s && s.freeAgents) || base.freeAgents || [];
   return { teams, fiches, freeAgents };
 }
