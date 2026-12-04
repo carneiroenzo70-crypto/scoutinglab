@@ -185,18 +185,11 @@
   .pt-row .c{ font-weight:700; } .pt-head .r,.pt-row .r{ text-align:right; }
   .pt-row .wr{ color:var(--em); font-weight:700; }
   /* Bloc "via import Riot" (stats non sourçables pour une base de référence) */
-  .stat-live{ margin-top:16px; border:1px dashed var(--line); border-radius:11px; padding:12px 14px; background:rgba(0,0,0,.12); }
-  .stat-live-h{ display:flex; align-items:center; gap:7px; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--fg3); margin-bottom:9px; font-weight:700; }
-  .stat-live-h svg{ width:13px; height:13px; }
-  .live-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
-  .live-item{ background:var(--bg); border:1px solid var(--line); border-radius:9px; padding:9px 8px; text-align:center; }
-  .live-item .v{ font-size:13px; font-weight:700; color:var(--fg3); }
-  .live-item .l{ font-size:9.5px; color:var(--fg3); text-transform:uppercase; letter-spacing:.03em; margin-top:4px; }
   /* Comptes SoloQ avec rang */
   .sq-acct{ display:flex; align-items:center; gap:10px; background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:9px 12px; margin-bottom:8px; }
   .sq-acct .rid{ font-family:monospace; font-size:13px; font-weight:600; } .sq-acct .srv{ font-size:11px; color:var(--fg3); }
   .acct-rank{ font-size:11px; font-weight:700; color:var(--amber); background:rgba(245,166,35,.12); border-radius:6px; padding:3px 8px; white-space:nowrap; }
-  @media(max-width:640px){ .kpis{ grid-template-columns:repeat(2,1fr); } .stat-sum{ grid-template-columns:repeat(3,1fr); } .live-grid{ grid-template-columns:repeat(2,1fr); } .stat-meta{ display:none; }
+  @media(max-width:640px){ .kpis{ grid-template-columns:repeat(2,1fr); } .stat-sum{ grid-template-columns:repeat(3,1fr); } .stat-meta{ display:none; }
     .pt-head{ display:none; } .pt-row{ grid-template-columns:1.4fr .5fr .6fr .6fr; font-size:12px; } .pt-row .d5,.pt-row .d6,.pt-row .d7{ display:none; } }
   .jr-acct{ display:flex; gap:7px; align-items:center; margin-bottom:7px; }
   .jr-acct input{ height:36px; }
@@ -752,14 +745,11 @@ function avTint(name){ var s=String(name||'?'),h=0; for(var i=0;i<s.length;i++) 
 function avInner(name,photo){ if(photo) return '<img src="'+esc(photo)+'" alt="" loading="lazy">'; var t=avTint(name); return '<b class="av-mono" style="background:linear-gradient(135deg,'+t[0]+','+t[1]+')">'+esc((String(name||'?')[0]||'?').toUpperCase())+'</b>'; }
 var IC_TROPHEE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>';
 var IC_LADDER='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><rect x="7" y="11" width="3" height="7" rx="1"/><rect x="12" y="7" width="3" height="11" rx="1"/><rect x="17" y="4" width="3" height="14" rx="1"/></svg>';
-var IC_INFO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>';
 function jrKpi(label,val){ return '<div class="kpi"><div class="v">'+esc(val)+'</div><div class="l">'+esc(label)+'</div></div>'; }
 function jrSum(label,val){ return '<div class="sum-chip"><div class="v">'+esc(val)+'</div><div class="l">'+esc(label)+'</div></div>'; }
-function jrLive(label,val){ return '<div class="live-item"><div class="v">'+esc(val||'—')+'</div><div class="l">'+esc(label)+'</div></div>'; }
 function jrPosLabel(p){ if(!p) return '—'; var m=String(p).match(/^(\d+)[_\- ]*(top|jungle|jgl|mid|adc|bot|support|sup)?$/i); if(!m) return p; var role={top:'Top',jungle:'Jungle',jgl:'Jungle',mid:'Mid',adc:'ADC',bot:'ADC',support:'Support',sup:'Support'}[(m[2]||'').toLowerCase()]; return 'Top '+m[1]+(role?' · '+role:''); }
 function jrDiv(n){ return {1:'I',2:'II',3:'III',4:'IV'}[n]||''; }
 function jrRankLabel(rk){ if(!rk||!rk.tier) return '—'; var apex=/master|grandmaster|challenger/i.test(rk.tier); return rk.tier+(!apex&&rk.division?(' '+jrDiv(rk.division)):''); }
-function jrLiveHead(txt){ return '<div class="stat-live-h">'+IC_INFO+esc(txt)+'</div>'; }
 // Grosse section COMPÉTITIVE : Résumé · Performance · Analyse avancée (import) · Champions.
 function jrCompHtml(c){
   var head='<div class="stat-head"><span class="stat-ic">'+IC_TROPHEE+'</span><div><div class="stat-ttl">Statistiques compétitives</div><div class="stat-sub">Compétition officielle — données Leaguepedia</div></div>';
@@ -767,22 +757,22 @@ function jrCompHtml(c){
   var meta='<div class="stat-meta">'+esc(c.period||'')+(c.source?'<br>source '+esc(c.source):'')+(c.date?'<br>'+esc(c.date):'')+'</div>';
   var rec=c.record?(c.record.w+'-'+c.record.l):'—';
   var sum='<div class="stat-sum">'+jrSum('Games',c.games)+jrSum('Bilan',rec)+jrSum('Win Rate',(c.wr!=null?c.wr+'%':'—'))+jrSum('KDA',(c.kda!=null?c.kda:'—'))+jrSum('Champions',(c.nbchamps!=null?c.nbchamps:(c.champs||[]).length))+'</div>';
-  var perf='<div class="sect-lbl">Performance</div><div class="kpis">'
+  var perf='<div class="sect-lbl">Performance</div><div class="kpis" style="grid-template-columns:repeat(3,1fr)">'
     +jrKpi('CS / min',(c.csmin!=null?c.csmin:'—'))
     +jrKpi('Dégâts / min',(c.dpm!=null?c.dpm:'—'))
+    +jrKpi('% dégâts équipe',(c.dmgshare!=null?c.dmgshare+'%':'—'))
+    +jrKpi('% or équipe',(c.goldshare!=null?c.goldshare+'%':'—'))
     +jrKpi('Kill Part.',(c.kp!=null?c.kp+'%':'—'))
     +jrKpi('Vision / min',(c.visionmin!=null?c.visionmin:'—'))
     +'</div>';
   if(c.kavg!=null) perf+='<div style="font-size:12px;color:var(--fg2);margin-top:9px;text-align:center">Moyennes par game — <b>'+c.kavg+'</b> kills · <b>'+c.davg+'</b> morts · <b>'+c.aavg+'</b> assists</div>';
-  var live='<div class="stat-live">'+jrLiveHead('Analyse avancée · via import Riot (Players / Seasons)')
-    +'<div class="live-grid">'+jrLive('CS @15')+jrLive('Or @15')+jrLive('XP @15')+jrLive('% dégâts équipe')+jrLive('First Blood %')+jrLive('Solo kills')+'</div></div>';
   var pool='';
   if((c.champs||[]).length){
     pool='<div class="sect-lbl">Pool de champions</div><div class="pool-tbl"><div class="pt-head"><span>Champion</span><span class="r">G</span><span class="r">WR</span><span class="r">KDA</span><span class="r d5">CS/M</span><span class="r d6">DPM</span><span class="r d7">KP</span></div>'
       +c.champs.map(function(ch){ return '<div class="pt-row"><span class="c">'+esc(ch.champ)+'</span><span class="r">'+ch.games+'</span><span class="r wr">'+ch.wr+'%</span><span class="r">'+ch.kda+'</span><span class="r d5">'+(ch.csmin!=null?ch.csmin:'—')+'</span><span class="r d6">'+(ch.dpm!=null?ch.dpm:'—')+'</span><span class="r d7">'+(ch.kp!=null?ch.kp+'%':'—')+'</span></div>'; }).join('')
       +'</div>';
   }
-  return '<div class="stat-block comp">'+head+meta+'</div><div class="stat-body">'+sum+perf+live+pool+'</div></div>';
+  return '<div class="stat-block comp">'+head+meta+'</div><div class="stat-body">'+sum+perf+pool+'</div></div>';
 }
 // Grosse section SOLOQ : Rang · Classement lolpros · Comptes · (par champion via import).
 function jrSoloqHtml(s){
@@ -815,9 +805,7 @@ function jrSoloqHtml(s){
       return '<div class="sq-acct"><span class="rid">'+esc(a.riotId)+'</span><span class="srv">'+esc(a.server||'')+'</span>'+badge+'<span style="margin-left:auto;display:flex;gap:7px">'+(og?'<a class="opgg" href="'+esc(og)+'" target="_blank" rel="noopener">OP.GG ↗</a>':'')+(dp?'<a class="opgg" href="'+esc(dp)+'" target="_blank" rel="noopener">DPM ↗</a>':'')+'</span></div>'; }).join('');
     body+='<div class="sect-lbl">Comptes Solo Q ('+s.accounts.length+')</div>'+accs;
   }
-  var live='<div class="stat-live">'+jrLiveHead('Performance par champion · via import Riot (Players / Seasons)')
-    +'<div class="live-grid"><div class="live-item" style="grid-column:1/-1;text-align:left"><div class="v" style="font-weight:600">Pool SoloQ, rang live, LP sur 7/30 j</div><div class="l" style="margin-top:4px">Chargés automatiquement quand le joueur est importé dans Players / Seasons</div></div></div></div>';
-  return '<div class="stat-block soloq">'+head+meta+'</div><div class="stat-body">'+body+live+'</div></div>';
+  return '<div class="stat-block soloq">'+head+meta+'</div><div class="stat-body">'+body+'</div></div>';
 }
 
 // Annuaire = joueurs des équipes (repris automatiquement) + agents libres.
