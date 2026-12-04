@@ -749,6 +749,7 @@ function jrKpi(label,val){ return '<div class="kpi"><div class="v">'+esc(val)+'<
 function jrSum(label,val){ return '<div class="sum-chip"><div class="v">'+esc(val)+'</div><div class="l">'+esc(label)+'</div></div>'; }
 function jrPosLabel(p){ if(!p) return '—'; var m=String(p).match(/^(\d+)[_\- ]*(top|jungle|jgl|mid|adc|bot|support|sup)?$/i); if(!m) return p; var role={top:'Top',jungle:'Jungle',jgl:'Jungle',mid:'Mid',adc:'ADC',bot:'ADC',support:'Support',sup:'Support'}[(m[2]||'').toLowerCase()]; return 'Top '+m[1]+(role?' · '+role:''); }
 function jrDiv(n){ return {1:'I',2:'II',3:'III',4:'IV'}[n]||''; }
+function jrDur(m){ if(m==null||!isFinite(m)) return '—'; var s=Math.round(m*60); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
 function jrRankLabel(rk){ if(!rk||!rk.tier) return '—'; var apex=/master|grandmaster|challenger/i.test(rk.tier); return rk.tier+(!apex&&rk.division?(' '+jrDiv(rk.division)):''); }
 // Grosse section COMPÉTITIVE : Résumé · Performance · Analyse avancée (import) · Champions.
 function jrCompHtml(c){
@@ -757,15 +758,17 @@ function jrCompHtml(c){
   var meta='<div class="stat-meta">'+esc(c.period||'')+(c.source?'<br>source '+esc(c.source):'')+(c.date?'<br>'+esc(c.date):'')+'</div>';
   var rec=c.record?(c.record.w+'-'+c.record.l):'—';
   var sum='<div class="stat-sum">'+jrSum('Games',c.games)+jrSum('Bilan',rec)+jrSum('Win Rate',(c.wr!=null?c.wr+'%':'—'))+jrSum('KDA',(c.kda!=null?c.kda:'—'))+jrSum('Champions',(c.nbchamps!=null?c.nbchamps:(c.champs||[]).length))+'</div>';
-  var perf='<div class="sect-lbl">Performance</div><div class="kpis" style="grid-template-columns:repeat(3,1fr)">'
+  var perf='<div class="sect-lbl">Performance</div><div class="kpis">'
     +jrKpi('CS / min',(c.csmin!=null?c.csmin:'—'))
+    +jrKpi('Or / min',(c.gpm!=null?c.gpm:'—'))
     +jrKpi('Dégâts / min',(c.dpm!=null?c.dpm:'—'))
+    +jrKpi('Vision / min',(c.visionmin!=null?c.visionmin:'—'))
     +jrKpi('% dégâts équipe',(c.dmgshare!=null?c.dmgshare+'%':'—'))
     +jrKpi('% or équipe',(c.goldshare!=null?c.goldshare+'%':'—'))
     +jrKpi('Kill Part.',(c.kp!=null?c.kp+'%':'—'))
-    +jrKpi('Vision / min',(c.visionmin!=null?c.visionmin:'—'))
+    +jrKpi('K+A / min',(c.kapm!=null?c.kapm:'—'))
     +'</div>';
-  if(c.kavg!=null) perf+='<div style="font-size:12px;color:var(--fg2);margin-top:9px;text-align:center">Moyennes par game — <b>'+c.kavg+'</b> kills · <b>'+c.davg+'</b> morts · <b>'+c.aavg+'</b> assists</div>';
+  if(c.kavg!=null){ perf+='<div style="font-size:12px;color:var(--fg2);margin-top:9px;text-align:center">Moyennes par game — <b>'+c.kavg+'</b> kills · <b>'+c.davg+'</b> morts · <b>'+c.aavg+'</b> assists'+(c.avgdur!=null?' · durée <b>'+jrDur(c.avgdur)+'</b>':'')+'</div>'; }
   var pool='';
   if((c.champs||[]).length){
     pool='<div class="sect-lbl">Pool de champions</div><div class="pool-tbl"><div class="pt-head"><span>Champion</span><span class="r">G</span><span class="r">WR</span><span class="r">KDA</span><span class="r d5">CS/M</span><span class="r d6">DPM</span><span class="r d7">KP</span></div>'
