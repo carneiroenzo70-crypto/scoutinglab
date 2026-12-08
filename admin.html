@@ -753,7 +753,7 @@ function jrDur(m){ if(m==null||!isFinite(m)) return '—'; var s=Math.round(m*60
 function jrRankLabel(rk){ if(!rk||!rk.tier) return '—'; var apex=/master|grandmaster|challenger/i.test(rk.tier); return rk.tier+(!apex&&rk.division?(' '+jrDiv(rk.division)):''); }
 // Grosse section COMPÉTITIVE : Résumé · Performance · Analyse avancée (import) · Champions.
 function jrCompHtml(c){
-  var head='<div class="stat-head"><span class="stat-ic">'+IC_TROPHEE+'</span><div><div class="stat-ttl">Statistiques compétitives</div><div class="stat-sub">Compétition officielle — données Leaguepedia</div></div>';
+  var head='<div class="stat-head"><span class="stat-ic">'+IC_TROPHEE+'</span><div><div class="stat-ttl">Statistiques compétitives</div><div class="stat-sub">Compétition officielle — Leaguepedia + Oracle&rsquo;s Elixir</div></div>';
   if(!c) return '<div class="stat-block comp">'+head+'</div><div class="stat-body"><div class="stats-soon">Aucun historique compétitif récent trouvé.</div></div></div>';
   var meta='<div class="stat-meta">'+esc(c.period||'')+(c.source?'<br>source '+esc(c.source):'')+(c.date?'<br>'+esc(c.date):'')+'</div>';
   var rec=c.record?(c.record.w+'-'+c.record.l):'—';
@@ -769,13 +769,26 @@ function jrCompHtml(c){
     +jrKpi('K+A / min',(c.kapm!=null?c.kapm:'—'))
     +'</div>';
   if(c.kavg!=null){ perf+='<div style="font-size:12px;color:var(--fg2);margin-top:9px;text-align:center">Moyennes par game — <b>'+c.kavg+'</b> kills · <b>'+c.davg+'</b> morts · <b>'+c.aavg+'</b> assists'+(c.avgdur!=null?' · durée <b>'+jrDur(c.avgdur)+'</b>':'')+'</div>'; }
+  var oe='';
+  if(c.oe){ var o=c.oe;
+    var sgn=function(v){ return v>0?('+'+v):(''+v); };
+    var col=function(v){ return v>0?'var(--em)':(v<0?'var(--red)':'var(--fg2)'); };
+    var dk=function(label,v,dec){ var disp=(v==null?'—':sgn(dec?(+v).toFixed(dec):v)); return '<div class="kpi"><div class="v" style="color:'+(v==null?'var(--fg2)':col(v))+'">'+disp+'</div><div class="l">'+esc(label)+'</div></div>'; };
+    oe='<div class="sect-lbl">Early game &amp; impact <span style="font-weight:400;color:var(--fg3);font-size:11px">· à 15 min · '+o.games+' games · '+esc(o.source||'')+'</span></div><div class="kpis">'
+      +dk('Or @15',o.gd15)
+      +dk('XP @15',o.xpd15)
+      +dk('CS @15',o.csd15,1)
+      +jrKpi('First blood',(o.fbRate!=null?o.fbRate+'%':'—'))
+      +'</div>';
+    if(o.multis){ var m=o.multis; oe+='<div style="font-size:12px;color:var(--fg2);margin-top:9px;text-align:center">Multikills — <b>'+m.d+'</b> doubles · <b>'+m.t+'</b> triples · <b>'+m.q+'</b> quadras · <b>'+m.p+'</b> pentas</div>'; }
+  }
   var pool='';
   if((c.champs||[]).length){
     pool='<div class="sect-lbl">Pool de champions</div><div class="pool-tbl"><div class="pt-head"><span>Champion</span><span class="r">G</span><span class="r">WR</span><span class="r">KDA</span><span class="r d5">CS/M</span><span class="r d6">DPM</span><span class="r d7">KP</span></div>'
       +c.champs.map(function(ch){ return '<div class="pt-row"><span class="c">'+esc(ch.champ)+'</span><span class="r">'+ch.games+'</span><span class="r wr">'+ch.wr+'%</span><span class="r">'+ch.kda+'</span><span class="r d5">'+(ch.csmin!=null?ch.csmin:'—')+'</span><span class="r d6">'+(ch.dpm!=null?ch.dpm:'—')+'</span><span class="r d7">'+(ch.kp!=null?ch.kp+'%':'—')+'</span></div>'; }).join('')
       +'</div>';
   }
-  return '<div class="stat-block comp">'+head+meta+'</div><div class="stat-body">'+sum+perf+pool+'</div></div>';
+  return '<div class="stat-block comp">'+head+meta+'</div><div class="stat-body">'+sum+perf+oe+pool+'</div></div>';
 }
 // Grosse section SOLOQ : Rang · Classement lolpros · Comptes · (par champion via import).
 function jrSoloqHtml(s){
