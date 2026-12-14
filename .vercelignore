@@ -7,6 +7,7 @@
 
 # Contexte projet & documentation interne
 CLAUDE.md
+README.md
 docs/
 
 # Tests (exécutés en local / CI, inutiles en production)

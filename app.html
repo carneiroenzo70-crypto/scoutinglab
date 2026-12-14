@@ -22672,18 +22672,14 @@ function scoreField(val, bad, avg, good, elite) {
 }
 
 // ════════════════════════════════════════════════════════════
-// SCORING SPES — Seuils absolus, rang invisible
+// SCORING DU TOP 30 ET DES ROSTERS — seuils absolus, rang pour ancre
+// (barème distinct de celui de la fiche joueur : cf. docs/NOTATION.md)
 //
 // Règles :
 // 1. 7 CS/min = même note pour tout le monde (Bronze ou Challenger)
 // 2. Les seuils varient UNIQUEMENT par rôle (un Sup ne farme pas)
-// 3. Le rang n'entre PAS dans le calcul — jamais
-// 4. L'âge est un multiplicateur appliqué APRÈS le score brut
-//
-// Exemple :
-//   Bronze 17 ans, 7 CS/min Mid → brut 6.8 × 1.20 âge = 8.16 ✅
-//   Diamond 25 ans, 7 CS/min Mid → brut 6.8 × 1.00 âge = 6.80
-//   Bronze 25 ans, 7 CS/min Mid → brut 6.8 × 1.00 âge = 6.80 (identique Diamond)
+// 3. Le rang donne l'ancre (RANK_ANCHOR), les stats modulent autour : (synthèse − 5,5) × 0,30
+// 4. L'âge est un multiplicateur appliqué APRÈS (ageBonus)
 // ════════════════════════════════════════════════════════════
 
 // Seuils absolus [bad, avg, good, elite] — calibrés sur le niveau Diamond EUW
@@ -22723,7 +22719,7 @@ function calcProspectScore(tierIdx, lp, wr, kda, csMin, visionAvg, role, killPar
   // Objectifs (15% du score, souvent null en scan auto)
   const objFinal = objScore ? scoreField(objScore, 1.0, 2.5, 4.0, 6.0) : null;
 
-  // Score brut — rang absent
+  // Synthèse des stats seules ; le rang intervient plus bas
   const parts = [], weights = [];
   if (mechScore !== null) { parts.push(mechScore * 0.50); weights.push(0.50); }
   if (mapScore  !== null) { parts.push(mapScore  * 0.35); weights.push(0.35); }

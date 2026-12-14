@@ -39,3 +39,12 @@ tools/theorycraft/items_dd.json
 
 # Donnée brute Oracle's Elixir (ne pas committer — seules les stats agrégées entrent dans le seed)
 *_LoL_esports_match_data_from_OraclesElixir.csv
+
+# Visualisation du code — generee (node tools/doc/generer.js)
+docs/carte-du-code.html
+
+# Cache des profils lolpros (tools/equipes)
+tools/equipes/cache/
+
+# Faiblesses connues : jamais dans un dépôt public
+docs/RISQUES-PRIVES.md

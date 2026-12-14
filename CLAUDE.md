@@ -21,8 +21,8 @@ par Vercel sinon) → ils ne sont donc **pas dans le dépôt cloné**.
 `app.html` en revanche **EST** la source (fichier unique, versionné) → édition directe OK.
 
 ### 2. Limite de 12 Serverless Functions (Vercel Hobby)
-Chaque `.js` dans `api/` = 1 fonction. **On est à 11/12 depuis le 26/08/2026** (une place
-regagnée : `roster-track.js` a été fusionné dans `api/snapshots.js`, qui reconnaît la
+Chaque `.js` dans `api/` = 1 fonction. **On est à 12/12 : plus aucune place** (compté le
+14/12/2026 ; `canal.js` a repris celle regagnée le 26/08 quand `roster-track.js` a été fusionné dans `api/snapshots.js`, qui reconnaît la
 charge utile à sa forme — `body.rosters` est un tableau ; l'ancienne URL reste servie par
 une **réécriture** dans `vercel.json`, qui ne consomme aucune fonction). Ajouter un
 endpoint fait **échouer le build** (déjà arrivé) — un test compte les fichiers et refuse
@@ -91,19 +91,23 @@ Côté client, tout tag passe par `vsTagPropre()` (le « # » ne fait pas partie
 ## Architecture
 
 ```
-app.html          SPA monofichier (~15 000 lignes, plusieurs <script> inline) — LE produit
+app.html          SPA monofichier (~27 000 lignes, plusieurs <script> inline) — LE produit
 index.html        vitrine GÉNÉRÉE (cf. piège n°1)
 admin.html        /admin — gestion des comptes (protégé par ADMIN_SECRET)
 presentation.html /presentation — one-pager commercial
 api/*.js          fonctions serverless Vercel (zéro dépendance npm)
 api/_auth.js      auth maison : scrypt + token HMAC + helper Upstash + ingestKey
 test/*.test.js    tests API (runner intégré Node, aucune dépendance)
-docs/superpowers/ specs & plans des chantiers
+docs/             documentation du projet (point d'entrée : README.md), tenue par test/docs.test.js
+docs/superpowers/ specs & plans des chantiers (historiques, non tenus à jour)
+tools/dev/        serveur local complet sans secret (node tools/dev/serveur.js)
+tools/doc/        carte du code (node tools/doc/generer.js)
+tools/equipes/    mise à jour du socle api/_equipes-seed.js
 ```
 
 **Stockage** : Upstash Redis (REST). Auth maison (pas de lib) : mots de passe **scrypt**,
 tokens **HMAC-SHA256** signés avec expiration. Env Vercel : `SESSION_SECRET`, `ADMIN_SECRET`,
-`UPSTASH_URL`, `UPSTASH_TOKEN`, `RIOT_API_KEY`.
+`UPSTASH_URL`, `UPSTASH_TOKEN`, `RIOT_API_KEY`, `CRON_SECRET` (liste complète : `docs/EXPLOITATION.md`).
 
 ### Données par structure (multi-tenant, livré 19/07/2026 · couche `org` 28/07/2026)
 **Les données appartiennent à une STRUCTURE, pas à un compte.** Plusieurs comptes coach
@@ -177,9 +181,12 @@ pures, testées) et n'enregistre que le résultat.
 - **API** : `node --test "test/*.test.js"` (⚠️ `node --test test/` échoue sur Windows,
   utiliser le glob). Les tests simulent Upstash en remplaçant `global.fetch` — aucun réseau.
 - **Client** : pas de runner JS ; on vérifie par **assertions DOM dans le navigateur**
-  (serveur local `python -m http.server 8777`, puis assertions via la console/outil navigateur).
+  (serveur local `node tools/dev/serveur.js`, compte `demo@local.test` / `visionscore`, puis assertions via la console/outil navigateur).
   Note : `requestAnimationFrame` ne se déclenche pas dans ce contexte → utiliser `setTimeout`.
 - Toujours vérifier un déploiement en ligne après push (cf. piège n°4).
+- **Documentation** : `test/docs.test.js` échoue si une route, une variable d'environnement, une clé
+  de base, un écran ou une fonction n'est plus documenté. Après avoir ajouté ou renommé une fonction :
+  `node tools/doc/generer.js`.
 
 ---
 
