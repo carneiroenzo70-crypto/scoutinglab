@@ -78,6 +78,15 @@ test('cadence : déduite du quota annoncé, jamais écrite en dur', () => {
   assert.equal(VS.cadence('', .6), null);
 });
 
+test('à refaire : absente, périmée, ou calculée sur un autre échantillon', () => {
+  const ok = { echantillon: VS.MAX_PARTIES, date: '2026-12-14' };
+  assert.equal(VS.MAX_PARTIES, 100);
+  assert.equal(VS.aRefaire(ok, '2026-12-07'), false);
+  assert.equal(VS.aRefaire(ok, '2026-12-15'), true);
+  assert.equal(VS.aRefaire({ games: 40, date: '2026-12-14' }, '2026-12-07'), true, 'ancienne analyse sur 40 parties');
+  assert.equal(VS.aRefaire(undefined, '2026-12-07'), true);
+});
+
 // ── Serveur ──
 function mockRes() { return { _s: 0, _b: null, setHeader() {}, status(c) { this._s = c; return this; }, json(o) { this._b = o; return this; }, send(o) { this._b = o; return this; }, end() { return this; } }; }
 function reseau() {

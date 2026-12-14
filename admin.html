@@ -844,7 +844,7 @@ function jrSoloqHtml(s,key){
 
 /* ── Analyse SoloQ via l'API Riot ──────────────────────────────────────────────
    Le navigateur passe par /api/riot (la clé reste sur le serveur), agrège avec
-   soloq-riot.js et n'enregistre que le résultat. Un joueur ≈ 65 requêtes. */
+   soloq-riot.js et n'enregistre que le résultat. Un joueur ≈ 205 requêtes. */
 var SOLOQ_RIOT={};                 // clé joueur → analyse
 var SQ={ encours:null, masse:null, msg:{} };
 var SQ_QUOTA=null, SQ_PAUSE=0;     // quota annoncé par Riot ; reprise après un 429
@@ -852,10 +852,13 @@ var SQ_FRAIS=7;                    // jours : l'analyse de masse saute ce qui es
 function sqDodo(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
 
 async function sqRiot(url){
+  var rates=0;
   for(;;){
     while(Date.now()<SQ_PAUSE){ await sqDodo(Math.min(1000,SQ_PAUSE-Date.now())); }
     if(!SECRET) throw new Error('Session verrouillée.');
-    var r=await fetch('/api/riot?url='+encodeURIComponent(url),{ headers:H() });
+    var r=null; try{ r=await fetch('/api/riot?url='+encodeURIComponent(url),{ headers:H() }); }catch(_){}
+    // Coupure ou panne passagère : 4 essais, sinon une seule requête ratée perdrait tout le joueur.
+    if(!r||r.status>=500){ if(++rates>=4) throw new Error(r?'Erreur Riot '+r.status:'Connexion perdue.'); await sqDodo(1500*rates); continue; }
     SQ_QUOTA=r.headers.get('X-App-Rate-Limit')||SQ_QUOTA;
     if(r.status===429){ var s=Math.min(Math.max(parseInt(r.headers.get('Retry-After'),10)||10,1),130); SQ_PAUSE=Date.now()+s*1000; continue; }
     if(r.status===404) return null;
@@ -899,7 +902,7 @@ async function sqCollecter(f,dire){
   var E=await sqLot(T,async function(x){ return VSSoloq.ecart15(await sqRiot(url(x.id)+'/timeline'),x); },function(n){ dire('écarts à 15 min '+n+'/'+T.length); });
   var a=VSSoloq.agreger(L,E); if(!a) throw new Error('aucune partie exploitable.');
   a.accounts=comptes.map(function(c){ return { riotId:c.riotId, server:c.server, rank:c.rank }; });
-  a.source='API Riot'; a.date=new Date().toISOString().slice(0,10);
+  a.echantillon=VSSoloq.MAX_PARTIES; a.source='API Riot'; a.date=new Date().toISOString().slice(0,10);
   return a;
 }
 async function sqTraiter(key){
@@ -919,7 +922,7 @@ async function sqAnalyser(key){
 }
 function sqListeMasse(){
   var lim=new Date(Date.now()-SQ_FRAIS*864e5).toISOString().slice(0,10), vus={};
-  return jrFiltres().filter(function(p){ if(vus[p.key]) return false; vus[p.key]=1; var a=SOLOQ_RIOT[p.key]; return !a||a.date<lim; });
+  return jrFiltres().filter(function(p){ if(vus[p.key]) return false; vus[p.key]=1; return VSSoloq.aRefaire(SOLOQ_RIOT[p.key],lim); });
 }
 async function sqMasse(){
   if(SQ.encours||SQ.masse) return;
@@ -948,7 +951,7 @@ function sqRiotHtml(key){
   var a=SOLOQ_RIOT[key], busy=SQ.encours===key, msg=SQ.msg[key];
   var etat=busy?'<b>Analyse en cours</b> — '+esc(msg||''):(msg?'<span style="color:var(--red)">'+esc(msg)+'</span>'
     :(a?'<b>API Riot</b> · '+a.games+' dernières parties classées, du '+sqDateFr(a.du)+' au '+sqDateFr(a.au)+' · relevé le '+sqDateFr(a.date)
-       :'<b>API Riot</b> — pool de champions, écarts à 15 min, solo kills, forme… sur les '+VSSoloq.MAX_PARTIES+' dernières parties classées (1 à 2 min).'));
+       :'<b>API Riot</b> — pool de champions, écarts à 15 min, solo kills, forme… sur les '+VSSoloq.MAX_PARTIES+' dernières parties classées (environ 5 min).'));
   var h='<div class="sq-riot"><span class="t" id="sq-etat">'+etat+'</span><button class="btn-sm btn-warn" onclick="sqAnalyser(\''+esc(key)+'\')"'+(SQ.encours||SQ.masse?' disabled':'')+'>'+(a?'Actualiser':'Analyser')+'</button></div>';
   if(!a) return h;
   var v=function(x,u){ return x==null?'—':x+(u||''); };

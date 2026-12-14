@@ -8,8 +8,8 @@
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   'use strict';
 
-  var MAX_PARTIES = 40;   // parties classées lues par joueur
-  var MAX_AT15 = 20;      // parmi elles, les plus récentes dont on lit la timeline
+  var MAX_PARTIES = 100;  // parties classées lues par joueur (100 = maximum d'une liste Riot)
+  var MAX_AT15 = 100;     // parmi elles, les plus récentes dont on lit la timeline (écarts à 15 min)
   var MAX_COMPTES = 2;    // comptes interrogés par joueur
   var ROLES = { TOP: 'Top', JUNGLE: 'Jungle', MIDDLE: 'Mid', BOTTOM: 'ADC', UTILITY: 'Support' };
   var REGIONS = {
@@ -61,6 +61,9 @@
     listes.forEach(function (l) { (l || []).forEach(function (id) { if (!vus[id]) { vus[id] = 1; out.push(id); } }); });
     return out.sort(function (a, b) { return Number(b.split('_')[1]) - Number(a.split('_')[1]); }).slice(0, max || MAX_PARTIES);
   }
+
+  // À refaire : jamais faite, trop ancienne, ou calculée sur un autre échantillon.
+  function aRefaire(a, limite) { return !a || a.echantillon !== MAX_PARTIES || a.date < limite; }
 
   // Une partie → une ligne normalisée, ou null (remake, joueur absent).
   function lirePartie(match, puuids) {
@@ -147,5 +150,5 @@
   }
 
   return { MAX_PARTIES: MAX_PARTIES, MAX_AT15: MAX_AT15, MAX_COMPTES: MAX_COMPTES, region: region, choisirComptes: choisirComptes,
-           rangDepuisLigue: rangDepuisLigue, fusionnerIds: fusionnerIds, lirePartie: lirePartie, ecart15: ecart15, agreger: agreger, cadence: cadence };
+           rangDepuisLigue: rangDepuisLigue, fusionnerIds: fusionnerIds, aRefaire: aRefaire, lirePartie: lirePartie, ecart15: ecart15, agreger: agreger, cadence: cadence };
 });
