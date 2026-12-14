@@ -8,10 +8,12 @@
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   'use strict';
 
-  var MAX_PARTIES = 100;  // parties classées lues par joueur (100 = maximum d'une liste Riot)
+  var MAX_PARTIES = 100;  // parties retenues : les plus récentes AU POSTE du joueur
+  var MAX_LUES = 200;     // profondeur de recherche : Riot ne filtre pas par poste, il faut ouvrir chaque partie
   var MAX_AT15 = 100;     // parmi elles, les plus récentes dont on lit la timeline (écarts à 15 min)
   var MAX_COMPTES = 2;    // comptes interrogés par joueur
-  var ROLES = { TOP: 'Top', JUNGLE: 'Jungle', MIDDLE: 'Mid', BOTTOM: 'ADC', UTILITY: 'Support' };
+  // Mêmes noms de poste que la base d'équipes (players[].role).
+  var ROLES = { TOP: 'Top', JUNGLE: 'Jgl', MIDDLE: 'Mid', BOTTOM: 'ADC', UTILITY: 'Sup' };
   var REGIONS = {
     EUW: ['euw1', 'europe'], EUNE: ['eun1', 'europe'], TR: ['tr1', 'europe'], RU: ['ru', 'europe'],
     KR: ['kr', 'asia'], JP: ['jp1', 'asia'],
@@ -62,8 +64,23 @@
     return out.sort(function (a, b) { return Number(b.split('_')[1]) - Number(a.split('_')[1]); }).slice(0, max || MAX_PARTIES);
   }
 
-  // À refaire : jamais faite, trop ancienne, ou calculée sur un autre échantillon.
-  function aRefaire(a, limite) { return !a || a.echantillon !== MAX_PARTIES || a.date < limite; }
+  // Comparable : même taille d'échantillon et même poste que le joueur aujourd'hui.
+  function valable(a, poste) { return !!a && a.echantillon === MAX_PARTIES && !!poste && a.poste === poste; }
+  function aRefaire(a, limite, poste) { return !valable(a, poste) || a.date < limite; }
+
+  /* Remonte l'historique (ids, récents d'abord) jusqu'à réunir MAX_PARTIES parties au poste
+     demandé. `lireLot(ids)` rend les lignes normalisées dans le même ordre. On ne demande
+     jamais plus de parties qu'il n'en manque : aucune requête perdue. */
+  async function collecterPoste(ids, poste, lireLot) {
+    var gardees = [], lues = 0, i = 0;
+    while (i < ids.length && gardees.length < MAX_PARTIES) {
+      var lot = ids.slice(i, i + MAX_PARTIES - gardees.length); i += lot.length;
+      var l = (await lireLot(lot)).filter(Boolean);
+      lues += l.length;
+      gardees = gardees.concat(l.filter(function (x) { return x.role === poste; }));
+    }
+    return { lignes: gardees, lues: lues };
+  }
 
   // Une partie → une ligne normalisée, ou null (remake, joueur absent).
   function lirePartie(match, puuids) {
@@ -110,11 +127,8 @@
     var ka = C('k') + C('a'), min = C('min'), b = bilan(L);
     var avecLane = L.filter(function (x) { return x.lane != null; });
 
-    var parChamp = {}, parRole = {};
-    L.forEach(function (x) {
-      (parChamp[x.champ] = parChamp[x.champ] || []).push(x);
-      if (x.role) (parRole[x.role] = parRole[x.role] || []).push(x);
-    });
+    var parChamp = {};
+    L.forEach(function (x) { (parChamp[x.champ] = parChamp[x.champ] || []).push(x); });
     var tri = function (o) { return Object.keys(o).sort(function (x, y) { return o[y].length - o[x].length; }); };
     var E = (ecarts || []).filter(Boolean);
     var me = function (k, d) { return arr(E.reduce(function (s, x) { return s + x[k]; }, 0) / E.length, d); };
@@ -131,7 +145,6 @@
       multis: { d: C('dk'), t: C('tk'), q: C('qk'), p: C('pk') },
       at15: E.length ? { games: E.length, gd: Math.round(me('or', 0)), xpd: Math.round(me('xp', 0)), csd: me('cs', 1) } : null,
       bleu: bilan(L.filter(function (x) { return x.bleu; })), rouge: bilan(L.filter(function (x) { return !x.bleu; })),
-      roles: tri(parRole).map(function (r) { return Object.assign({ role: r }, bilan(parRole[r])); }),
       forme: L.slice(0, 20).map(function (x) { return x.win ? 1 : 0; }),
       nbchamps: Object.keys(parChamp).length,
       champs: tri(parChamp).slice(0, 10).map(function (c) {
@@ -149,6 +162,6 @@
     return p.length ? Math.ceil(Math.max.apply(null, p) / (part || 1)) : null;
   }
 
-  return { MAX_PARTIES: MAX_PARTIES, MAX_AT15: MAX_AT15, MAX_COMPTES: MAX_COMPTES, region: region, choisirComptes: choisirComptes,
-           rangDepuisLigue: rangDepuisLigue, fusionnerIds: fusionnerIds, aRefaire: aRefaire, lirePartie: lirePartie, ecart15: ecart15, agreger: agreger, cadence: cadence };
+  return { MAX_PARTIES: MAX_PARTIES, MAX_LUES: MAX_LUES, MAX_AT15: MAX_AT15, MAX_COMPTES: MAX_COMPTES, region: region, choisirComptes: choisirComptes,
+           rangDepuisLigue: rangDepuisLigue, fusionnerIds: fusionnerIds, valable: valable, aRefaire: aRefaire, collecterPoste: collecterPoste, lirePartie: lirePartie, ecart15: ecart15, agreger: agreger, cadence: cadence };
 });

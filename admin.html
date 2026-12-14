@@ -844,11 +844,13 @@ function jrSoloqHtml(s,key){
 
 /* ── Analyse SoloQ via l'API Riot ──────────────────────────────────────────────
    Le navigateur passe par /api/riot (la clé reste sur le serveur), agrège avec
-   soloq-riot.js et n'enregistre que le résultat. Un joueur ≈ 205 requêtes. */
+   soloq-riot.js et n'enregistre que le résultat. On ne garde que les parties jouées au poste du joueur
+   en compétition. Un joueur ≈ 240 requêtes. */
 var SOLOQ_RIOT={};                 // clé joueur → analyse
 var SQ={ encours:null, masse:null, msg:{} };
 var SQ_QUOTA=null, SQ_PAUSE=0;     // quota annoncé par Riot ; reprise après un 429
 var SQ_FRAIS=7;                    // jours : l'analyse de masse saute ce qui est plus récent
+function sqPoste(p){ return p?(p.role||(p.free?'Mid':'')):''; }   // repli « Mid » : celui de jrCharger
 function sqDodo(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
 
 async function sqRiot(url){
@@ -879,6 +881,7 @@ function sqComptes(f){
   var vus={}; return ((f.soloq&&f.soloq.accounts)||[]).concat(f.accounts||[]).filter(function(a){ var k=String(a.riotId||'').toLowerCase(); if(!k||vus[k]) return false; vus[k]=1; return true; });
 }
 async function sqCollecter(f,dire){
+  if(!f.role) throw new Error('poste du joueur non renseigné.');
   var base=function(h){ return 'https://'+h+'.api.riotgames.com'; };
   var cands=VSSoloq.choisirComptes(sqComptes(f)), comptes=[];
   if(!cands.length) throw new Error('aucun compte SoloQ valide (Nom#TAG + serveur).');
@@ -888,21 +891,24 @@ async function sqCollecter(f,dire){
     var m=cands[i].riotId.split('#');
     var acc=await sqRiot(base(rg.regional)+'/riot/account/v1/accounts/by-riot-id/'+encodeURIComponent(m[0].trim())+'/'+encodeURIComponent(m[1].trim()));
     if(!acc) continue;             // compte renommé : on passe au suivant
-    var ids=await sqRiot(base(rg.regional)+'/lol/match/v5/matches/by-puuid/'+acc.puuid+'/ids?queue=420&type=ranked&count='+VSSoloq.MAX_PARTIES);
-    if(!ids||!ids.length) continue;
+    // Riot rend 100 identifiants au plus par page.
+    var ids=[], page;
+    do{ page=(await sqRiot(base(rg.regional)+'/lol/match/v5/matches/by-puuid/'+acc.puuid+'/ids?queue=420&type=ranked&count=100&start='+ids.length))||[]; ids=ids.concat(page); }while(page.length===100&&ids.length<VSSoloq.MAX_LUES);
+    if(!ids.length) continue;
     var lg=await sqRiot(base(rg.plateforme)+'/lol/league/v4/entries/by-puuid/'+acc.puuid);
     comptes.push({ riotId:acc.gameName+'#'+acc.tagLine, server:cands[i].server, rank:VSSoloq.rangDepuisLigue(lg), puuid:acc.puuid, ids:ids });
   }
   if(!comptes.length) throw new Error('aucune partie classée trouvée chez Riot.');
   var pu=comptes.map(function(c){ return c.puuid; });
-  var ids2=VSSoloq.fusionnerIds(comptes.map(function(c){ return c.ids; }));
+  var ids2=VSSoloq.fusionnerIds(comptes.map(function(c){ return c.ids; }),VSSoloq.MAX_LUES), lu=0;
   var url=function(id){ return base(rg.regional)+'/lol/match/v5/matches/'+id; };
-  var L=(await sqLot(ids2,async function(id){ return VSSoloq.lirePartie(await sqRiot(url(id)),pu); },function(n){ dire('parties '+n+'/'+ids2.length); })).filter(Boolean);
+  var C=await VSSoloq.collecterPoste(ids2,f.role,function(lot){ return sqLot(lot,async function(id){ return VSSoloq.lirePartie(await sqRiot(url(id)),pu); },function(){ dire('recherche des parties en '+f.role+' : '+(++lu)+' parties lues'); }); });
+  var L=C.lignes; if(!L.length) throw new Error('aucune partie en '+f.role+' sur ses '+C.lues+' dernières classées.');
   var T=L.filter(function(x){ return x.vsPid; }).slice(0,VSSoloq.MAX_AT15);
   var E=await sqLot(T,async function(x){ return VSSoloq.ecart15(await sqRiot(url(x.id)+'/timeline'),x); },function(n){ dire('écarts à 15 min '+n+'/'+T.length); });
   var a=VSSoloq.agreger(L,E); if(!a) throw new Error('aucune partie exploitable.');
   a.accounts=comptes.map(function(c){ return { riotId:c.riotId, server:c.server, rank:c.rank }; });
-  a.echantillon=VSSoloq.MAX_PARTIES; a.source='API Riot'; a.date=new Date().toISOString().slice(0,10);
+  a.echantillon=VSSoloq.MAX_PARTIES; a.poste=f.role; a.lues=C.lues; a.source='API Riot'; a.date=new Date().toISOString().slice(0,10);
   return a;
 }
 async function sqTraiter(key){
@@ -922,12 +928,12 @@ async function sqAnalyser(key){
 }
 function sqListeMasse(){
   var lim=new Date(Date.now()-SQ_FRAIS*864e5).toISOString().slice(0,10), vus={};
-  return jrFiltres().filter(function(p){ if(vus[p.key]) return false; vus[p.key]=1; return VSSoloq.aRefaire(SOLOQ_RIOT[p.key],lim); });
+  return jrFiltres().filter(function(p){ if(vus[p.key]) return false; vus[p.key]=1; return VSSoloq.aRefaire(SOLOQ_RIOT[p.key],lim,sqPoste(p)); });
 }
 async function sqMasse(){
   if(SQ.encours||SQ.masse) return;
   var l=sqListeMasse(); if(!l.length) return;
-  var min=Math.ceil(l.length*(6+VSSoloq.MAX_PARTIES+VSSoloq.MAX_AT15)*(VSSoloq.cadence(SQ_QUOTA||'20:1,100:120',.6)+300)/60000);
+  var min=Math.ceil(l.length*(8+1.3*VSSoloq.MAX_PARTIES+VSSoloq.MAX_AT15)*(VSSoloq.cadence(SQ_QUOTA||'20:1,100:120',.6)+300)/60000);
   if(!confirm('Analyser la SoloQ de '+l.length+' joueur(s) ?\n\nDurée estimée : '+(min<90?min+' min':(min/60).toFixed(1).replace('.',',')+' h')+'. Laisse cet onglet ouvert.\nChaque joueur est enregistré dès qu\'il est fini : tu peux arrêter et reprendre.\nL\'analyse consomme jusqu\'à 60 % du quota Riot partagé avec les coachs.')) return;
   SQ.masse={ fait:0, total:l.length, echecs:[], stop:false };
   for(var i=0;i<l.length&&!SQ.masse.stop&&SECRET;i++){
@@ -948,10 +954,12 @@ function sqMaj(key){ var el=document.getElementById('sq-etat'); if(!el||JR_SEL!=
 function sqDateFr(d){ return String(d||'').split('-').reverse().join('/'); }
 function sqRiotHtml(key){
   if(!key) return '';
-  var a=SOLOQ_RIOT[key], busy=SQ.encours===key, msg=SQ.msg[key];
+  var f=(JR_EDIT&&JR_EDIT.key===key)?JR_EDIT:jrCharger(key), poste=(f&&f.role)||'', brute=SOLOQ_RIOT[key];
+  // Une analyse d'un autre poste (ou d'avant le filtre par poste) n'est pas affichée : elle tromperait.
+  var a=VSSoloq.valable(brute,poste)?brute:null, busy=SQ.encours===key, msg=SQ.msg[key];
   var etat=busy?'<b>Analyse en cours</b> — '+esc(msg||''):(msg?'<span style="color:var(--red)">'+esc(msg)+'</span>'
-    :(a?'<b>API Riot</b> · '+a.games+' dernières parties classées, du '+sqDateFr(a.du)+' au '+sqDateFr(a.au)+' · relevé le '+sqDateFr(a.date)
-       :'<b>API Riot</b> — pool de champions, écarts à 15 min, solo kills, forme… sur les '+VSSoloq.MAX_PARTIES+' dernières parties classées (environ 5 min).'));
+    :(a?'<b>API Riot</b> · '+'<b>'+a.games+'</b> dernières parties classées en <b>'+esc(a.poste)+'</b>, du '+sqDateFr(a.du)+' au '+sqDateFr(a.au)+' · '+a.lues+' parties lues pour les trouver · relevé le '+sqDateFr(a.date)
+       :'<b>API Riot</b> — pool de champions, écarts à 15 min, solo kills, forme… sur ses '+VSSoloq.MAX_PARTIES+' dernières parties classées'+(poste?' en <b>'+esc(poste)+'</b>':'')+' (5 à 8 min).'+(brute?'<br><span style="color:var(--amber)">L\'ancienne analyse ne portait pas uniquement sur ce poste : relance-la.</span>':'')));
   var h='<div class="sq-riot"><span class="t" id="sq-etat">'+etat+'</span><button class="btn-sm btn-warn" onclick="sqAnalyser(\''+esc(key)+'\')"'+(SQ.encours||SQ.masse?' disabled':'')+'>'+(a?'Actualiser':'Analyser')+'</button></div>';
   if(!a) return h;
   var v=function(x,u){ return x==null?'—':x+(u||''); };
@@ -967,7 +975,7 @@ function sqRiotHtml(key){
     +jrKpi('CS à 10 min',v(a.cs10))+jrKpi('Lanes gagnées',v(a.lane,'%'))+jrKpi('Solo kills / game',v(a.solo))+jrKpi('First blood',v(a.fbRate,'%'))+jrKpi('Balises contrôle / game',v(a.roses))+'</div>'
     +'<div class="sq-note">Multikills — <b>'+a.multis.d+'</b> doubles · <b>'+a.multis.t+'</b> triples · <b>'+a.multis.q+'</b> quadras · <b>'+a.multis.p+'</b> pentas<br>'
     +'Côté bleu <b>'+wr(a.bleu)+'</b> ('+a.bleu.games+') · côté rouge <b>'+wr(a.rouge)+'</b> ('+a.rouge.games+')'
-    +(a.roles.length?' · postes : '+a.roles.map(function(r){ return esc(r.role)+' <b>'+r.games+'</b>'; }).join(', '):'')+'</div>';
+    +'</div>';
   h+='<div class="sect-lbl">Forme <span style="font-weight:400">· de la plus récente à la plus ancienne</span></div><div class="sq-forme">'+a.forme.map(function(x){ return x?'<span class="g" title="Victoire">V</span>':'<span class="p" title="Défaite">D</span>'; }).join('')+'</div>';
   h+='<div class="sect-lbl">Pool de champions SoloQ</div><div class="pool-tbl"><div class="pt-head"><span>Champion</span><span class="r">G</span><span class="r">WR</span><span class="r">KDA</span><span class="r d5">CS/M</span><span class="r d6">DPM</span><span class="r d7">KP</span></div>'
     +a.champs.map(function(c){ return '<div class="pt-row"><span class="c">'+esc(c.champ)+'</span><span class="r">'+c.games+'</span><span class="r wr">'+wr(c)+'</span><span class="r">'+c.kda+'</span><span class="r d5">'+c.csmin+'</span><span class="r d6">'+c.dpm+'</span><span class="r d7">'+v(c.kp,'%')+'</span></div>'; }).join('')+'</div>';

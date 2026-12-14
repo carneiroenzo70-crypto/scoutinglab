@@ -163,8 +163,10 @@ pures, testées) et n'enregistre que le résultat.
   `soloq-riot`), jamais dans `vs_equipes` (réécrit en bloc, borné à 1 Mo).
 - ⚠️ **Les appels `/admin` lisent le cache des matchs mais n'y écrivent pas** : des milliers
   de parties et de timelines satureraient la base des clients.
-- ≈ 205 requêtes par joueur (100 parties + leurs 100 timelines pour les écarts à 15 min),
-  soit environ 5 min. Changer `MAX_PARTIES` rend d'office les anciennes analyses « à refaire ». En masse,
+- **Uniquement les parties au poste du joueur en compétition** (`players[].role`) : Riot ne
+  filtre pas par poste, on remonte donc jusqu'à `MAX_LUES` (200) parties pour en réunir
+  `MAX_PARTIES` (100). ≈ 240 requêtes par joueur avec les timelines, 5 à 8 min. Une analyse
+  d'un autre échantillon ou d'un autre poste n'est pas affichée et redevient « à refaire ». En masse,
   la cadence suit le quota annoncé et n'en prend que 60 % : les coachs partagent la clé.
 - Les `encrypted_puuid` de lolpros sont chiffrés pour LEUR clé : repasser par `account-v1`.
 

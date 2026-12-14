@@ -31,7 +31,7 @@ test('agrégat : moyennes, parts d\'équipe et pool', () => {
   assert.equal(a.kp, 67);                // (6+4 + 2+4) / (14 + 10) kills d'équipe
   assert.equal(a.csmin, 7); assert.equal(a.gpm, 400); assert.equal(a.dmgshare, 20);
   assert.deepEqual(a.forme, [0, 1], 'la plus récente d\'abord');
-  assert.equal(a.nbchamps, 2); assert.equal(a.roles[0].role, 'Mid');
+  assert.equal(a.nbchamps, 2);
   assert.equal(a.at15, null, 'sans timeline : pas d\'écart inventé');
 });
 
@@ -79,12 +79,36 @@ test('cadence : déduite du quota annoncé, jamais écrite en dur', () => {
 });
 
 test('à refaire : absente, périmée, ou calculée sur un autre échantillon', () => {
-  const ok = { echantillon: VS.MAX_PARTIES, date: '2026-12-14' };
+  const ok = { echantillon: VS.MAX_PARTIES, poste: 'ADC', date: '2026-12-14' };
   assert.equal(VS.MAX_PARTIES, 100);
-  assert.equal(VS.aRefaire(ok, '2026-12-07'), false);
-  assert.equal(VS.aRefaire(ok, '2026-12-15'), true);
-  assert.equal(VS.aRefaire({ games: 40, date: '2026-12-14' }, '2026-12-07'), true, 'ancienne analyse sur 40 parties');
-  assert.equal(VS.aRefaire(undefined, '2026-12-07'), true);
+  assert.equal(VS.aRefaire(ok, '2026-12-07', 'ADC'), false);
+  assert.equal(VS.aRefaire(ok, '2026-12-07', 'Mid'), true, 'le joueur a changé de poste');
+  assert.equal(VS.aRefaire({ echantillon: 100, date: '2026-12-14' }, '2026-12-07', 'ADC'), true, 'analyse d\'avant le filtre par poste');
+  assert.equal(VS.valable({ echantillon: 100 }, ''), false);
+  assert.equal(VS.aRefaire(ok, '2026-12-15', 'ADC'), true);
+  assert.equal(VS.aRefaire({ games: 40, poste: 'ADC', date: '2026-12-14' }, '2026-12-07', 'ADC'), true, 'ancienne analyse sur 40 parties');
+  assert.equal(VS.aRefaire(undefined, '2026-12-07', 'ADC'), true);
+});
+
+test('postes : mêmes noms que la base d\'équipes', () => {
+  const noms = POSTES.map(p => lire(1, { teamPosition: p }).role);
+  assert.deepEqual(noms, ['Top', 'Jgl', 'Mid', 'ADC', 'Sup']);
+  const base = new Set(require('../api/_equipes-seed').teams.flatMap(t => (t.players || []).map(p => p.role)));
+  base.forEach(r => assert.ok(noms.includes(r), 'poste inconnu du moteur : ' + r));
+});
+
+test('collecte au poste : remonte jusqu\'à 100 parties du poste, sans en lire une de trop', async () => {
+  const ids = Array.from({ length: 200 }, (_, i) => i), lus = [];
+  const lireLot = role => async lot => lot.map(i => { lus.push(i); return i === 3 ? null : { i, role: role(i) }; });
+  // 2 parties sur 3 en ADC (le cas réel signalé : 27 sur 40)
+  let r = await VS.collecterPoste(ids, 'ADC', lireLot(i => i % 3 ? 'ADC' : 'Sup'));
+  assert.equal(r.lignes.length, 100);
+  assert.ok(r.lignes.every(x => x.role === 'ADC'));
+  assert.equal(lus.length, r.lignes[99].i + 1, 's\'arrête pile à la 100e partie du poste');
+  assert.deepEqual(lus, ids.slice(0, lus.length), 'contiguës, dans l\'ordre');
+  // poste rare : on rend ce qui existe, sans boucler
+  r = await VS.collecterPoste(ids, 'Top', lireLot(i => i % 50 ? 'ADC' : 'Top'));
+  assert.equal(r.lignes.length, 4); assert.equal(r.lues, 199);
 });
 
 // ── Serveur ──
