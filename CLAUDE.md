@@ -165,8 +165,8 @@ pures, testées) et n'enregistre que le résultat.
   de parties et de timelines satureraient la base des clients.
 - **Uniquement les parties au poste du joueur en compétition** (`players[].role`) : Riot ne
   filtre pas par poste, on remonte donc jusqu'à `MAX_LUES` (200) parties pour en réunir
-  `MAX_PARTIES` (100). ≈ 240 requêtes par joueur avec les timelines, 5 à 8 min. Une analyse
-  d'un autre échantillon ou d'un autre poste n'est pas affichée et redevient « à refaire ». En masse,
+  `MAX_PARTIES` (60 : 100 était trop long à charger). ≈ 145 requêtes par joueur avec les
+  timelines, 2 à 4 min. Une analyse sur un échantillon plus petit ou un autre poste n'est pas affichée et redevient « à refaire ». En masse,
   la cadence suit le quota annoncé et n'en prend que 60 % : les coachs partagent la clé.
 - Les `encrypted_puuid` de lolpros sont chiffrés pour LEUR clé : repasser par `account-v1`.
 

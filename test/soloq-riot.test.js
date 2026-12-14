@@ -80,7 +80,8 @@ test('cadence : déduite du quota annoncé, jamais écrite en dur', () => {
 
 test('à refaire : absente, périmée, ou calculée sur un autre échantillon', () => {
   const ok = { echantillon: VS.MAX_PARTIES, poste: 'ADC', date: '2026-12-14' };
-  assert.equal(VS.MAX_PARTIES, 100);
+  assert.equal(VS.MAX_PARTIES, 60);
+  assert.equal(VS.aRefaire({ echantillon: 100, poste: 'ADC', date: '2026-12-14' }, '2026-12-07', 'ADC'), false, 'un échantillon plus grand reste valable');
   assert.equal(VS.aRefaire(ok, '2026-12-07', 'ADC'), false);
   assert.equal(VS.aRefaire(ok, '2026-12-07', 'Mid'), true, 'le joueur a changé de poste');
   assert.equal(VS.aRefaire({ echantillon: 100, date: '2026-12-14' }, '2026-12-07', 'ADC'), true, 'analyse d\'avant le filtre par poste');
@@ -97,14 +98,14 @@ test('postes : mêmes noms que la base d\'équipes', () => {
   base.forEach(r => assert.ok(noms.includes(r), 'poste inconnu du moteur : ' + r));
 });
 
-test('collecte au poste : remonte jusqu\'à 100 parties du poste, sans en lire une de trop', async () => {
+test('collecte au poste : remonte jusqu\'à MAX_PARTIES parties du poste, sans en lire une de trop', async () => {
   const ids = Array.from({ length: 200 }, (_, i) => i), lus = [];
   const lireLot = role => async lot => lot.map(i => { lus.push(i); return i === 3 ? null : { i, role: role(i) }; });
   // 2 parties sur 3 en ADC (le cas réel signalé : 27 sur 40)
   let r = await VS.collecterPoste(ids, 'ADC', lireLot(i => i % 3 ? 'ADC' : 'Sup'));
-  assert.equal(r.lignes.length, 100);
+  assert.equal(r.lignes.length, VS.MAX_PARTIES);
   assert.ok(r.lignes.every(x => x.role === 'ADC'));
-  assert.equal(lus.length, r.lignes[99].i + 1, 's\'arrête pile à la 100e partie du poste');
+  assert.equal(lus.length, r.lignes[VS.MAX_PARTIES - 1].i + 1, 's\'arrête pile à la dernière partie voulue');
   assert.deepEqual(lus, ids.slice(0, lus.length), 'contiguës, dans l\'ordre');
   // poste rare : on rend ce qui existe, sans boucler
   r = await VS.collecterPoste(ids, 'Top', lireLot(i => i % 50 ? 'ADC' : 'Top'));

@@ -8,9 +8,9 @@
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   'use strict';
 
-  var MAX_PARTIES = 100;  // parties retenues : les plus récentes AU POSTE du joueur
+  var MAX_PARTIES = 60;   // parties retenues : les plus récentes AU POSTE du joueur
   var MAX_LUES = 200;     // profondeur de recherche : Riot ne filtre pas par poste, il faut ouvrir chaque partie
-  var MAX_AT15 = 100;     // parmi elles, les plus récentes dont on lit la timeline (écarts à 15 min)
+  var MAX_AT15 = 60;     // parmi elles, les plus récentes dont on lit la timeline (écarts à 15 min)
   var MAX_COMPTES = 2;    // comptes interrogés par joueur
   // Mêmes noms de poste que la base d'équipes (players[].role).
   var ROLES = { TOP: 'Top', JUNGLE: 'Jgl', MIDDLE: 'Mid', BOTTOM: 'ADC', UTILITY: 'Sup' };
@@ -64,8 +64,9 @@
     return out.sort(function (a, b) { return Number(b.split('_')[1]) - Number(a.split('_')[1]); }).slice(0, max || MAX_PARTIES);
   }
 
-  // Comparable : même taille d'échantillon et même poste que le joueur aujourd'hui.
-  function valable(a, poste) { return !!a && a.echantillon === MAX_PARTIES && !!poste && a.poste === poste; }
+  // Valable : au poste actuel du joueur, sur un échantillon au moins aussi grand (une analyse
+  // faite du temps des 100 parties reste bonne : inutile de la recalculer).
+  function valable(a, poste) { return !!a && a.echantillon >= MAX_PARTIES && !!poste && a.poste === poste; }
   function aRefaire(a, limite, poste) { return !valable(a, poste) || a.date < limite; }
 
   /* Remonte l'historique (ids, récents d'abord) jusqu'à réunir MAX_PARTIES parties au poste

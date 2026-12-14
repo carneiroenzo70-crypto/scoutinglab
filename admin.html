@@ -845,7 +845,7 @@ function jrSoloqHtml(s,key){
 /* ── Analyse SoloQ via l'API Riot ──────────────────────────────────────────────
    Le navigateur passe par /api/riot (la clé reste sur le serveur), agrège avec
    soloq-riot.js et n'enregistre que le résultat. On ne garde que les parties jouées au poste du joueur
-   en compétition. Un joueur ≈ 240 requêtes. */
+   en compétition. Un joueur ≈ 145 requêtes. */
 var SOLOQ_RIOT={};                 // clé joueur → analyse
 var SQ={ encours:null, masse:null, msg:{} };
 var SQ_QUOTA=null, SQ_PAUSE=0;     // quota annoncé par Riot ; reprise après un 429
@@ -959,7 +959,7 @@ function sqRiotHtml(key){
   var a=VSSoloq.valable(brute,poste)?brute:null, busy=SQ.encours===key, msg=SQ.msg[key];
   var etat=busy?'<b>Analyse en cours</b> — '+esc(msg||''):(msg?'<span style="color:var(--red)">'+esc(msg)+'</span>'
     :(a?'<b>API Riot</b> · '+'<b>'+a.games+'</b> dernières parties classées en <b>'+esc(a.poste)+'</b>, du '+sqDateFr(a.du)+' au '+sqDateFr(a.au)+' · '+a.lues+' parties lues pour les trouver · relevé le '+sqDateFr(a.date)
-       :'<b>API Riot</b> — pool de champions, écarts à 15 min, solo kills, forme… sur ses '+VSSoloq.MAX_PARTIES+' dernières parties classées'+(poste?' en <b>'+esc(poste)+'</b>':'')+' (5 à 8 min).'+(brute?'<br><span style="color:var(--amber)">L\'ancienne analyse ne portait pas uniquement sur ce poste : relance-la.</span>':'')));
+       :'<b>API Riot</b> — pool de champions, écarts à 15 min, solo kills, forme… sur ses '+VSSoloq.MAX_PARTIES+' dernières parties classées'+(poste?' en <b>'+esc(poste)+'</b>':'')+' (2 à 4 min).'+(brute?'<br><span style="color:var(--amber)">L\'ancienne analyse ne portait pas uniquement sur ce poste : relance-la.</span>':'')));
   var h='<div class="sq-riot"><span class="t" id="sq-etat">'+etat+'</span><button class="btn-sm btn-warn" onclick="sqAnalyser(\''+esc(key)+'\')"'+(SQ.encours||SQ.masse?' disabled':'')+'>'+(a?'Actualiser':'Analyser')+'</button></div>';
   if(!a) return h;
   var v=function(x,u){ return x==null?'—':x+(u||''); };
