@@ -153,6 +153,20 @@ peuvent être rattachés à la même structure et voient alors exactement les m�
 
 Spec détaillée : `docs/superpowers/specs/2026-07-19-multitenant-storage-design.md`.
 
+### Analyse SoloQ des fiches admin (API Riot, 14/12/2026)
+
+Bouton « Analyser » dans la section SoloQ d'une fiche (`/admin` → Joueurs), et « Analyser la
+SoloQ des joueurs affichés » pour la liste filtrée. Le navigateur passe par `/api/riot`
+(qui accepte `X-Admin-Secret` en plus du token), agrège avec `soloq-riot.js` (fonctions
+pures, testées) et n'enregistre que le résultat.
+- **Stockage à part** : hash Upstash `vs_soloq_riot`, un champ par joueur (`PUT` domaine
+  `soloq-riot`), jamais dans `vs_equipes` (réécrit en bloc, borné à 1 Mo).
+- ⚠️ **Les appels `/admin` lisent le cache des matchs mais n'y écrivent pas** : des milliers
+  de parties et de timelines satureraient la base des clients.
+- ≈ 65 requêtes par joueur (40 parties + 20 timelines pour les écarts à 15 min). En masse,
+  la cadence suit le quota annoncé et n'en prend que 60 % : les coachs partagent la clé.
+- Les `encrypted_puuid` de lolpros sont chiffrés pour LEUR clé : repasser par `account-v1`.
+
 ---
 
 ## Tests & vérification

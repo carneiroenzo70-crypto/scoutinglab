@@ -37,6 +37,21 @@ const CLE_EQUIPES = 'vs_equipes';
 const CLE_EQUIPES_V = 'vs_equipes:v';
 const LECTURE_GLOBALE = ['equipes'];
 
+// Analyses SoloQ (API Riot) lancées depuis /admin : un hash, un champ par joueur. À part de
+// vs_equipes, qui est réécrit en bloc à chaque sauvegarde : une analyse de masse écrit
+// joueur par joueur sans conflit de version, et ne grossit pas cet instantané (borné à 1 Mo).
+const CLE_SOLOQ_RIOT = 'vs_soloq_riot';
+const MAX_SOLOQ_RIOT = 16 * 1024; // par joueur
+async function lireSoloqRiot() {
+  const out = {};
+  try {
+    const r = await upstash(['HGETALL', CLE_SOLOQ_RIOT]);
+    const a = (r && Array.isArray(r.result)) ? r.result : [];
+    for (let i = 0; i + 1 < a.length; i += 2) { try { out[a[i]] = JSON.parse(a[i + 1]); } catch (_) {} }
+  } catch (_) { /* l'analyse est un complément : la base doit s'ouvrir sans elle */ }
+  return out;
+}
+
 // Socle de référence (LFL, LEC…) livré avec le produit : les équipes/joueurs sont
 // présents d'office, sans import. Les écritures admin le SURCHARGENT par id d'équipe
 // (une équipe stockée remplace son homonyme du socle). Supprimer une équipe du socle
@@ -150,6 +165,16 @@ module.exports = async function handler(req, res) {
   if (req.method === 'PUT') {
     let body = req.body;
     if (typeof body === 'string') { try { body = JSON.parse(body); } catch (_) { body = null; } }
+    if (body && body.domain === 'soloq-riot') {
+      if (!estAdmin) return res.status(403).json({ error: 'Accès refusé' });
+      const cle = String(body.cle || '');
+      if (!/^(p|fa):[\w-]{1,80}$/.test(cle) || !body.data || typeof body.data !== 'object') return res.status(400).json({ error: 'analyse invalide' });
+      const json = JSON.stringify(body.data);
+      if (json.length > MAX_SOLOQ_RIOT) return res.status(413).json({ error: 'données trop volumineuses' });
+      const r = await upstash(['HSET', CLE_SOLOQ_RIOT, cle, json]);
+      if (!r || r.error) return res.status(502).json({ error: 'écriture impossible' });
+      return res.status(200).json({ ok: true });
+    }
     if (body && body.domain === 'equipes') {
       if (!estAdmin) return res.status(403).json({ error: 'Accès refusé' });
       const json = JSON.stringify(body.data === undefined ? null : body.data);
@@ -174,7 +199,7 @@ module.exports = async function handler(req, res) {
     const r = await upstash(['MGET', CLE_EQUIPES, CLE_EQUIPES_V]);
     const arr = (r && r.result) || [];
     let data = null; try { data = arr[0] != null ? JSON.parse(arr[0]) : null; } catch (_) {}
-    return res.status(200).json({ equipes: fusionnerSeed(data), __versions: { equipes: arr[1] != null ? String(arr[1]) : '0' } });
+    return res.status(200).json({ equipes: fusionnerSeed(data), soloqRiot: await lireSoloqRiot(), __versions: { equipes: arr[1] != null ? String(arr[1]) : '0' } });
   }
 
   const payload = verifyToken(getBearer(req));

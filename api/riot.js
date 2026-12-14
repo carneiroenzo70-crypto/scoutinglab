@@ -44,7 +44,7 @@ function cibleDepuis(brut) {
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Admin-Secret');
   // permet au client de lire ces en-têtes (cache + délai d'attente réel)
   res.setHeader('Access-Control-Expose-Headers', 'X-VS-Cache, Retry-After, X-App-Rate-Limit, X-App-Rate-Limit-Count');
 
@@ -52,8 +52,11 @@ module.exports = async function handler(req, res) {
     return res.status(200).end();
   }
 
-  // Protège la clé API Riot : token de session requis
-  if (!verifyToken(getBearer(req))) {
+  // Protège la clé API Riot : token de session requis, ou secret admin (la page /admin n'a
+  // pas de token utilisateur ; même contrôle que le domaine « equipes » de store.js).
+  const estAdmin = !!process.env.ADMIN_SECRET &&
+                   (req.headers['x-admin-secret'] || '') === process.env.ADMIN_SECRET;
+  if (!estAdmin && !verifyToken(getBearer(req))) {
     return res.status(401).json({ error: 'Non authentifié' });
   }
 
@@ -103,7 +106,10 @@ module.exports = async function handler(req, res) {
     }
 
     // Succès sur une ressource immuable → on met en cache pour la prochaine fois
-    if (riotRes.ok && key) {
+    // — sauf pour /admin : l'analyse SoloQ lit des milliers de parties (et leurs timelines,
+    // ~1 Mo pièce) une seule fois, pour n'en garder que l'agrégat. Les stocker saturerait
+    // la base où vivent les données des clients.
+    if (riotRes.ok && key && !estAdmin) {
       try { await upstash(['SET', key, text, 'EX', String(CACHE_TTL)]); } catch (_) { /* non bloquant */ }
     }
 
